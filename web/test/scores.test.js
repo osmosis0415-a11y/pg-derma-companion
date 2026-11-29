@@ -1,4 +1,4 @@
-const {SCORES,pctImprovement,isoCalc,lignoCalc,biCalc}=require('../src/scores.js');
+const {SCORES,pctImprovement,changeText,drugDose,isoCalc,lignoCalc,biCalc}=require('../src/scores.js');
 const a=(n,e,g)=>{const ok=Math.abs(e-g)<1e-6;console.log((ok?'OK ':'FAIL ')+n,e,g);if(!ok)process.exitCode=1};
 const full={e:4,i:4,s:4,a:6};a('PASI max',72,SCORES.PASI.calc({head:full,ul:full,trunk:full,ll:full}));
 a('PASI ex',0.1*6*2+0.3*9*3,SCORES.PASI.calc({head:{e:2,i:2,s:2,a:2},trunk:{e:3,i:3,s:3,a:3}}));
@@ -18,3 +18,27 @@ eq('SALT 49.5',"S2 · moderate",sb(49.5));eq('SALT 50',"S3 · severe",sb(50));eq
 a('SALT clamps negative',0,SCORES.SALT.calc({top:-50}));
 a('SCORAD BSA override clamps <0',0,SCORES.SCORAD.bsa({bsaOverride:'-20'}));a('SCORAD region clamps <0',0,SCORES.SCORAD.bsa({reg:{tf:-50}}));
 a('SCORAD BSA override clamps >100',100,SCORES.SCORAD.bsa({bsaOverride:'150'}));
+/* Objective SCORAD bands (Kunz 1997) */
+eq('oSCORAD 14.9',"mild",SCORES.SCORAD.oband(14.9));eq('oSCORAD 15',"moderate",SCORES.SCORAD.oband(15));eq('oSCORAD 40',"moderate",SCORES.SCORAD.oband(40));eq('oSCORAD 40.1',"severe",SCORES.SCORAD.oband(40.1));
+/* Change from baseline wording + PASI/EASI milestones */
+eq('PASI 75',"Change from baseline: 75% improvement · PASI 75 reached",changeText('PASI',20,5));
+eq('PASI 74',"Change from baseline: 74% improvement · PASI 50 reached",changeText('PASI',50,13));
+eq('PASI 100',"Change from baseline: 100% improvement · PASI 100 reached",changeText('PASI',12,0));
+eq('PASI 40',"Change from baseline: 40% improvement",changeText('PASI',10,6));
+eq('EASI 90',"Change from baseline: 90% improvement · EASI 90 reached",changeText('EASI',30,3));
+eq('worse',"Change from baseline: 50% worse",changeText('SCORAD',20,30));
+eq('worse PASI no milestone',"Change from baseline: 50% worse",changeText('PASI',10,15));
+eq('no change',"Change from baseline: no change",changeText('VASI',2,2));
+eq('base 0',"Change from baseline: —",changeText('GAGS',0,4));
+/* Formulary weight-based dose: interval shown, max cap flagged */
+const mtx={kg:[0.2,0.7],per:'mg/kg/WEEK',max:25};
+eq('MTX 30 kg',"6–21 mg/WEEK",drugDose(mtx,30).text);eq('MTX 30 kg not capped',false,drugDose(mtx,30).capped);
+eq('MTX 60 kg capped',"12–25 mg/WEEK",drugDose(mtx,60).text);eq('MTX 60 kg capped flag',true,drugDose(mtx,60).capped);
+eq('MTX 130 kg collapses',"25 mg/WEEK",drugDose(mtx,130).text);
+eq('HCQ 60',"300 mg/day",drugDose({kg:[5,5],per:'mg/kg/day (actual body weight, MAX)',max:400},60).text);
+eq('Ivermectin 50',"10 mg single dose",drugDose({kg:[0.2,0.2],per:'mg/kg single dose',max:null},50).text);
+eq('Acyclovir 20',"400 mg/dose QID",drugDose({kg:[20,20],per:'mg/kg/dose QID',max:800},20).text);
+eq('BZP 20 kg',"1 MU",drugDose({kg:[0.05,0.05],per:'MU/kg (child)',max:2.4},20).text);
+eq('BZP 60 kg capped',"2.4 MU",drugDose({kg:[0.05,0.05],per:'MU/kg (child)',max:2.4},60).text);
+eq('custom drug no per',"20–40 mg",drugDose({kg:[1,2],max:null},20).text);
+eq('no weight',null,drugDose(mtx,0));eq('no kg',null,drugDose({kg:null},60));
