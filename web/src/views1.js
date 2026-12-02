@@ -347,7 +347,8 @@ function vScore() {
   const recalc = () => {
     const inp = readScoreInputs(); const t = S.calc(inp);
     $('#tot').textContent = t; $('#band').textContent = S.band(t) || '';
-    const base = baselineScore(v, key); $('#extra').textContent = (key === 'SCORAD' ? 'Objective SCORAD: ' + S.objective(inp) + ' · ' : '') + (base != null && v.label !== 'Baseline' ? 'Change from baseline: ' + (pctImprovement(base, t) ?? '—') + '% improvement' : '');
+    const base = baselineScore(v, key), o = key === 'SCORAD' ? S.objective(inp) : 0;
+    $('#extra').textContent = [key === 'SCORAD' ? 'Objective SCORAD: ' + o + ' (' + S.oband(o) + ')' : '', base != null && v.label !== 'Baseline' ? changeText(key, base, t) : ''].filter(Boolean).join(' · ');
     $$('input[type=range]').forEach(r => { const o = document.getElementById('o_' + r.dataset.k); if (o) o.textContent = r.value; });
   };
   $('#sform').addEventListener('input', recalc); $('#sform').addEventListener('change', recalc); recalc();

@@ -2,7 +2,7 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
-## 2026-11-28 — Admin dashboards and a cheaper Batch hub
+## 2026-12-02 — Admin dashboards and a cheaper Batch hub
 - **Admin → Analytics / Storage / Health** (admin only):
   - **Analytics:** approved / pending / rejected, sign-ups per week, by residency year, and batches with members and messages this week.
   - **Storage:** document counts per collection, and estimated storage and daily reads/writes against the free Firebase limits. The gauges turn yellow at 70% and red at 90%.
@@ -14,6 +14,15 @@ Updates install automatically: when a new version is deployed, the app shows **"
   - Older chat loads when you scroll up or tap "Load older messages".
   - Deletes by other members can take up to a day to disappear from your phone.
 - **Security rules tightened:** monthly call-relay totals can only be written to month-named records. The new system status record is admin-only.
+
+## 2026-11-29 — Safer dose display and clearer score progress
+- **Formulary:** the weight-based dose now shows how often to give it, e.g. methotrexate at 60 kg reads **"12–25 mg/WEEK"** (before it said just "12–25 mg", which could be misread as daily). Other examples: "300 mg/day" for hydroxychloroquine, "12 mg single dose" for ivermectin.
+  - When the weight-based dose goes over the drug's maximum, a **"capped at max"** tag now shows, so you know the number was limited (e.g. griseofulvin at 60 kg → 1000 mg/day).
+- **Score calculators:**
+  - The PASI and EASI screens now say when a response milestone is reached, e.g. "77.8% improvement · **PASI 75 reached**" (PASI 50/75/90/100, EASI 50/75/90).
+  - If the score is higher than baseline, it now says "**50% worse**" instead of "-50% improvement".
+  - Objective SCORAD now shows its severity band too: mild <15, moderate 15–40, severe >40.
+- **Compounding:** if the ingredient percentages add up to 100% or more, you now get a warning instead of a negative amount of base.
 
 ## 2026-11-26 — Decluttered screens
 - **Today:**

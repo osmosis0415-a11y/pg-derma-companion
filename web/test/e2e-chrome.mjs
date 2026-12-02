@@ -91,6 +91,29 @@ chk('9 scores saved', await ev(`D.scores.length>=10`));
 const sid = await ev(`D.scores.find(s=>s.scale==='PASI').id`); await ev(`location.hash='#/score/${vid2}/PASI/${sid}'`); await sleep(300);
 await ev(`(()=>{const s=$('#sform');s.querySelector('[data-k="trunk.e"]').value='3';s.querySelector('[data-k="trunk.i"]').value='3';s.querySelector('[data-k="trunk.s"]').value='3';s.querySelector('[data-k="trunk.a"]').value='3';ACT.savescore()})()`); await sleep(200);
 chk('PASI edit = 8.1', await ev(`D.scores.find(s=>s.id==='${sid}').total===8.1`));
+// change from baseline: PASI 75 milestone, "worse" wording, objective SCORAD band
+await ev(`(()=>{const p0=D.patients[0];D.patients.push({...p0,id:'tp1',uhid:'T-CHG'});D.visits.push({id:'tv0',pid:'tp1',date:'2026-01-01',label:'Baseline',dx:[]},{id:'tv1',pid:'tp1',date:'2026-02-01',label:'Week 4',dx:[]});D.scores.push({id:'ts0',vid:'tv0',pid:'tp1',scale:'PASI',inputs:{},total:8.1,date:'2026-01-01'});})()`);
+await ev(`location.hash='#/score/tv1/PASI'`); await sleep(300);
+await ev(`(()=>{const s=$('#sform');for(const k of ['e','i','s'])s.querySelector('[data-k="trunk.'+k+'"]').value='1';s.querySelector('[data-k="trunk.a"]').value='2';s.dispatchEvent(new Event('input'))})()`); await sleep(150);
+const chg = await ev(`$('#extra').textContent`); console.log('change text:', chg);
+chk('PASI 75 milestone shown', chg.includes('77.8% improvement') && chg.includes('PASI 75 reached'));
+await ev(`(()=>{const s=$('#sform');for(const k of ['e','i','s'])s.querySelector('[data-k="trunk.'+k+'"]').value='4';s.querySelector('[data-k="trunk.a"]').value='4';s.dispatchEvent(new Event('input'))})()`); await sleep(150);
+chk('worse wording', (await ev(`$('#extra').textContent`)).includes('% worse'));
+await ev(`location.hash='#/score/tv1/SCORAD'`); await sleep(300);
+await ev(`(()=>{const s=$('#sform');s.querySelector('[data-k="bsaOverride"]').value='50';s.querySelector('[data-k="int.er"]').value='3';s.dispatchEvent(new Event('input'))})()`); await sleep(150);
+chk('oSCORAD band', (await ev(`$('#extra').textContent`)) === 'Objective SCORAD: 20.5 (moderate)');
+await ev(`D.patients=D.patients.filter(p=>p.id!=='tp1');D.visits=D.visits.filter(v=>v.pid!=='tp1');D.scores=D.scores.filter(s=>s.pid!=='tp1');Store.save()`);
+// formulary: methotrexate shows WEEKLY interval and max cap; compounding over 100% warns
+await ev(`location.hash='#/formulary?w=60'`); await sleep(300);
+const mtxCalc = await ev(`[...document.querySelectorAll('details.drug')].find(d=>d.querySelector('summary b').textContent==='Methotrexate').querySelector('.calc').textContent`); console.log('MTX calc:', mtxCalc);
+chk('MTX weekly + capped', mtxCalc.includes('12–25 mg/WEEK') && mtxCalc.includes('capped at max 25'));
+const hcqCalc = await ev(`[...document.querySelectorAll('details.drug')].find(d=>d.querySelector('summary b').textContent==='Hydroxychloroquine').querySelector('.calc b').textContent`);
+chk('HCQ 300 mg/day', hcqCalc === '300 mg/day');
+await ev(`location.hash='#/formulary?t=comp'`); await sleep(300);
+await ev(`$('#cc').value='Salicylic acid 60, Urea 50'; $('#cc').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('compound >100% warns', await ev(`!!$('#cwarn') && $('#cwarn').textContent.includes('110%')`));
+await ev(`$('#cc').value='Salicylic acid 3'; $('#cc').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('compound normal has base', await ev(`!$('#cwarn') && $('#cres').textContent.includes('q.s.')`));
 // map pins on every chart
 await ev(`window.__dlgDefault='note';`);
 for (const c of ['body-front','body-back','face','scalp','oral','genital','hands','nerves']) { await ev(`location.hash='#/map/${vid2}?c=${c}&t=biopsy'`); await sleep(200); await ev(`(()=>{const r=$('#map').getBoundingClientRect();$('#map').dispatchEvent(new MouseEvent('click',{clientX:r.left+r.width/2,clientY:r.top+r.height/2,bubbles:true}))})()`); await sleep(150); }

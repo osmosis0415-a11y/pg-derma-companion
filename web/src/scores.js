@@ -30,7 +30,9 @@ const SCORES = {
   bsa(v){ if(v.bsaOverride!==undefined && v.bsaOverride!=='') return clamp100(n(v.bsaOverride)); const R=v.child?this.regionsChild:this.regionsAdult; let a=0; for(const [k,,w] of R) a+=w*clamp100(n((v.reg||{})[k]))/100; return clamp100(a); },
   calc(v){ const A=this.bsa(v); let B=0; for(const [k] of this.items) B+=n((v.int||{})[k]); const C=n(v.itch)+n(v.sleep); return r1(A/5+3.5*B+C); },
   objective(v){ const A=this.bsa(v); let B=0; for(const [k] of this.items) B+=n((v.int||{})[k]); return r1(A/5+3.5*B); },
-  band(t){ return t<25?'Mild':t<=50?'Moderate':'Severe'; }
+  band(t){ return t<25?'Mild':t<=50?'Moderate':'Severe'; },
+  /* Objective SCORAD (max 83) bands: <15 mild, 15–40 moderate, >40 severe (Kunz et al. 1997) */
+  oband(t){ return t<15?'mild':t<=40?'moderate':'severe'; }
  },
  SALT: {
   full:'Severity of Alopecia Tool', max:100,
@@ -79,6 +81,26 @@ const SCORES = {
 const VIDA = [['4','+4 Active ≤ 6 weeks'],['3','+3 Active 6 weeks–3 months'],['2','+2 Active 3–6 months'],['1','+1 Active 6–12 months'],['0','0 Stable ≥ 1 year'],['-1','−1 Stable ≥ 1 year with spontaneous repigmentation']];
 
 const pctImprovement = (base, cur) => (base > 0 ? r1((base - cur) / base * 100) : null);
+/* Plain-language change from baseline, with PASI/EASI response milestones (PASI 50/75/90/100, EASI 50/75/90) */
+function changeText(scale, base, cur) {
+  const p = pctImprovement(base, cur);
+  if (p == null) return 'Change from baseline: —';
+  let s = p > 0 ? 'Change from baseline: ' + p + '% improvement' : p < 0 ? 'Change from baseline: ' + (-p) + '% worse' : 'Change from baseline: no change';
+  const ms = scale === 'PASI' ? [100, 90, 75, 50] : scale === 'EASI' ? [90, 75, 50] : [];
+  const hit = ms.find(m => p >= m);
+  if (hit) s += ' · ' + scale + ' ' + hit + ' reached';
+  return s;
+}
+/* Weight-based dose line for the formulary: range, max cap and the dosing interval (e.g. methotrexate per WEEK) */
+function drugDose(d, w) {
+  if (!w || !d || !d.kg) return null;
+  const per = d.per || '', unit = /MU/i.test(per) ? 'MU' : 'mg', cap = d.max;
+  const f = x => (cap ? Math.min(x, cap) : x);
+  const lo = r1(f(d.kg[0] * w)), hi = r1(f(d.kg[1] * w));
+  const interval = per.replace(/^\s*(mg|MU|µg)\s*\/\s*kg/i, '').replace(/\(.*?\)/g, '').trim();
+  const capped = !!cap && d.kg[1] * w > cap;
+  return { lo, hi, unit, interval, capped, text: (lo === hi ? lo : lo + '–' + hi) + ' ' + unit + (interval ? (interval[0] === '/' ? interval : ' ' + interval) : '') };
+}
 
 /* Isotretinoin cumulative dose */
 function isoCalc(weight, daily, givenSoFar, targetPerKg) {
@@ -94,4 +116,4 @@ function lignoCalc(weight) {
 /* Bacteriological index: mean of site gradings (0–6) */
 const biCalc = arr => { const v = arr.filter(x => x !== '' && x != null).map(Number); return v.length ? r1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
 
-if (typeof module !== 'undefined') module.exports = { SCORES, pctImprovement, isoCalc, lignoCalc, biCalc };
+if (typeof module !== 'undefined') module.exports = { SCORES, pctImprovement, changeText, drugDose, isoCalc, lignoCalc, biCalc };
