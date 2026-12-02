@@ -155,17 +155,17 @@ function paintBatch() {
    The hub used to attach full listeners to events (60 days), members, logstats and the last 150 messages on every
    open/tab switch (~240 reads). Now everything is cached in D.batch (inside the PIN-encrypted vault, never plain
    localStorage; 'batch' is LOCAL_ONLY so it is not sent to Drive sync) and each open reads only what changed:
-   - messages: render from cache (last MSG_CAP), then listen where at >= newest-cached (>= so equal/truncated
+   - messages: render from cache (last MSG_FULL), then listen where at >= newest-cached (>= so equal/truncated
      timestamps are not lost; ids are de-duplicated). Older history: "Load older" = where at < oldest, desc, limit 50.
    - events: render from cache, then listen where createdAt >= newest-cached createdAt (events are add/delete only).
    - members / logstats: live full listener only while their own tab is open; otherwise a one-shot fetch at most daily.
    Deletes: while a listener is open, a cached item inside its range (>= since) that is missing from the server snapshot
    is dropped, so the deleter and anyone with the hub open see deletes at once; the deleter also drops it locally.
    Deletes of OLDER items reach other members on the daily full refresh (events: whole 60-day window; messages: the
-   newest MSG_FULL, and if fewer than MSG_FULL exist the whole cache is replaced, which also covers admin "Clear chat").
+   newest MSG_FULL, which is all the phone saves, and if fewer than MSG_FULL exist the whole cache is replaced, which also covers admin "Clear chat").
    Trade-off: up to a day of staleness for other people's deletes of older items, in exchange for ~2 reads per open.
    Cache format is versioned (hc.v); a cache from another version is dropped and rebuilt (old backups stay importable). */
-const HUB_V = 1, MSG_CAP = 300, MSG_FULL = 100, MSG_PAGE = 50, HUB_DAY = 864e5;
+const HUB_V = 1, MSG_FULL = 100, MSG_PAGE = 50, HUB_DAY = 864e5;
 const hubMs = x => x && x.toMillis ? x.toMillis() : (typeof x === 'number' ? x : null);
 const tsVal = ms => (Cloud.f.Timestamp && Cloud.f.Timestamp.fromMillis) ? Cloud.f.Timestamp.fromMillis(ms) : ms; // real SDK needs a Timestamp; the test mocks store numbers
 function hubCache() {
@@ -185,7 +185,7 @@ const fromCache = s => !!(s && s.metadata && s.metadata.fromCache);
 function setMsgs(list) {
   const seen = new Map(); for (const m of list) seen.set(m.id, m);
   Chat.msgs = [...seen.values()].sort(byAt);
-  const hc = hubCache(); if (hc) { hc.msgs = Chat.msgs.slice(-MSG_CAP); hc.more = Chat.more || Chat.msgs.length > MSG_CAP; }
+  const hc = hubCache(); if (hc) { hc.msgs = Chat.msgs.slice(-MSG_FULL); hc.more = Chat.more || Chat.msgs.length > MSG_FULL; } // only what the daily refresh re-reads is saved, so deletes always reach the phone; older pages stay in memory for this session
 }
 function chatChanged() {
   Store.save();
@@ -206,11 +206,11 @@ function subscribeBatch() {
 
   // events
   (async () => {
-    await daily('ev', async () => {
+    try { await daily('ev', async () => {
       const s = await hubOnce(f.query(col('events'), f.where('date', '>=', evWindow()), f.orderBy('date'))); if (!same() || fromCache(s)) return false;
       const got = s.docs.map(evOf), top = Math.max(0, ...got.map(e => e.createdAt || 0));
       B().events = got.concat((B().events || []).filter(e => (e.createdAt || 0) > top && !got.some(g => g.id === e.id))); evChanged(); // keep anything a newer listener already added
-    });
+    }); } catch (e) { err(e); } // a failed refresh must not stop live updates
     if (!live()) return;
     // newest createdAt we hold; with none, start just before the last full fetch (1 h margin for clock skew) so an
     // empty window does not re-read every old event of the batch on each open
@@ -235,7 +235,7 @@ function subscribeBatch() {
   // messages
   try {
     (async () => {
-      await daily('msg', async () => {
+      try { await daily('msg', async () => {
         const s = await hubOnce(f.query(col('messages'), f.orderBy('at', 'desc'), f.limit(MSG_FULL))); if (!same() || fromCache(s)) return false;
         const got = s.docs.map(msgOf).sort(byAt), list = Chat.msgs;
         if (!got.length) { Chat.more = false; setMsgs([]); } // empty collection (e.g. admin cleared the chat)
@@ -246,7 +246,7 @@ function subscribeBatch() {
           Chat.more = !whole; setMsgs(older.concat(got, list.filter(m => m.at > hi)));
         }
         chatChanged();
-      });
+      }); } catch (e) { err(e); } // a failed refresh must not stop live updates
       if (!live()) return;
       // With nothing cached (first open was offline), listen only to the last hour; the daily fetch (retried next open) brings the rest.
       const since = Chat.msgs.length ? Chat.msgs[Chat.msgs.length - 1].at : Date.now() - 36e5;
@@ -268,7 +268,7 @@ async function loadOlderChat() {
     const s = await f.getDocs(f.query(f.collection(Cloud.db, 'batches', B().id, 'messages'), f.where('at', '<', tsVal(oldest)), f.orderBy('at', 'desc'), f.limit(MSG_PAGE)));
     const got = s.docs.map(msgOf).filter(m => m.at < oldest);
     if (got.length < MSG_PAGE) Chat.more = false;
-    setMsgs(got.concat(Chat.msgs)); // the saved cache keeps only the newest MSG_CAP; older pages stay in memory
+    setMsgs(got.concat(Chat.msgs)); // the saved cache keeps only the newest MSG_FULL; older pages stay in memory
     Store.save(); paintChatList(false, true);
     const b2 = $('#chatlist'); if (b2) b2.scrollTop = b2.scrollHeight - h0;
   } catch (e) { toast('Could not load older messages'); }
@@ -356,7 +356,7 @@ ACT.bclearchat = async () => {
 
 /* ---------- Batch group chat ----------
    batches/{id}/messages/{m} = { uid, name, text, at }. Only members can read or post; you can delete your own
-   messages and the batch admin can delete any. The newest MSG_CAP messages are cached in D.batch.hc (encrypted vault,
+   messages and the batch admin can delete any. The newest MSG_FULL messages are cached in D.batch.hc (encrypted vault,
    so they are also inside encrypted .pgbak backups, but never in Drive sync); older pages load on demand. */
 const Chat = {
   msgs: [], more: true, loading: false, hc: null,
