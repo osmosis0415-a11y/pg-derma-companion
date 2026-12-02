@@ -78,7 +78,7 @@ The full wording of every item is in `COMPETENCIES.derma`.
 
 | Helper | Rule | Example → result |
 |---|---|---|
-| `attendancePct(p, w)` | p ÷ w × 100, to 1 decimal. Days present are capped at working days. Returns null when there are 0 working days. | 2 of 3 → 66.7. 80 of 100 → 80. 0 of 0 → null |
+| `attendancePct(p, w)` | p ÷ w × 100, to 1 decimal. Days present are capped at working days. Returns null when there are 0 working days or the input is blank or not a number. | 2 of 3 → 66.7. 80 of 100 → 80. 0 of 0 → null |
 | `attendanceStatus(pct)` | ok ≥ 85; warn from 80 up to 84.9; below < 80 | 80 → **warn** (eligible, but no margin). 79.9 → below. 85 → ok. null → warn |
 | `drpProgress(postings)` | Inclusive days. Overlapping ranges are merged; reversed or invalid ranges are ignored. 3 months counts as **90 days** (calendar months give 89–92; the DRP Coordinator's certificate decides). | 1 Jan–31 Mar 2026 → 90, complete. 1 Jan–31 Jan plus 20 Jan–14 Feb → 45, not 57. 1 Jan–30 Mar → 89, incomplete |
 | `logbookWeekStatus(entries, weekStart)` | A week runs from its start day through the next 6 days | No entries → empty. All signed → signed (locked). Any unsigned → pending sign-off |

@@ -186,12 +186,18 @@ const COMPETENCIES = {
 const DAY_MS = 86400000;
 const isoDay = s => {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(s)) return null;
-  const t = Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-  return isNaN(t) ? null : Math.round(t / DAY_MS);
+  const y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10);
+  const t = Date.UTC(y, m - 1, d);
+  if (isNaN(t)) return null;
+  const dt = new Date(t); /* reject rollover dates like 2026-02-30 or 2026-13-01 */
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return Math.round(t / DAY_MS);
 };
 
-/* % of working days present, 1 decimal. null when there are no working days (cannot compute). */
+/* % of working days present, 1 decimal. null when there are no working days or input is blank/non-numeric. */
 const attendancePct = (daysPresent, workingDays) => {
+  const blank = v => v == null || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean';
+  if (blank(daysPresent) || blank(workingDays)) return null;
   const p = Number(daysPresent), w = Number(workingDays);
   if (!(w > 0) || !(p >= 0)) return null;
   return Math.round(Math.min(p, w) / w * 1000) / 10;

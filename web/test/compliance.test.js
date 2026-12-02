@@ -10,6 +10,12 @@ eq('pct negative working days -> null', null, attendancePct(5, -1));
 eq('pct 2/3 rounds to 1 dp', 66.7, attendancePct(2, 3));
 eq('pct present > working capped at 100', 100, attendancePct(120, 100));
 eq('pct string input', 85, attendancePct('85', '100'));
+eq('pct null present -> null', null, attendancePct(null, 100));
+eq('pct blank present -> null', null, attendancePct('', 100));
+eq('pct whitespace present -> null', null, attendancePct('  ', 100));
+eq('pct non-numeric present -> null', null, attendancePct('abc', 100));
+eq('pct undefined present -> null', null, attendancePct(undefined, 100));
+eq('pct 0 present is 0', 0, attendancePct(0, 100));
 
 /* attendanceStatus */
 eq('exactly 80 NMC = warn', 'warn', attendanceStatus(80, 'NMC'));
@@ -27,6 +33,12 @@ eq('DRP 90 days exact complete', { days: 90, required: 90, complete: true }, drp
 eq('DRP overlap not double-counted', 45, drpProgress([{ from: '2026-01-01', to: '2026-01-31' }, { from: '2026-01-20', to: '2026-02-14' }]).days);
 eq('DRP nested range', 31, drpProgress([{ from: '2026-01-01', to: '2026-01-31' }, { from: '2026-01-10', to: '2026-01-15' }]).days);
 eq('DRP adjacent ranges', 60, drpProgress([{ from: '2026-02-01', to: '2026-03-02' }, { from: '2026-01-02', to: '2026-01-31' }]).days);
+eq('DRP month 13 ignored', 0, drpProgress([{ from: '2026-12-01', to: '2026-13-01' }]).days);
+eq('DRP Feb 30 ignored', 0, drpProgress([{ from: '2026-02-01', to: '2026-02-30' }]).days);
+eq('DRP Feb 29 non-leap ignored', 0, drpProgress([{ from: '2026-02-29', to: '2026-03-10' }]).days);
+eq('DRP day 00 ignored', 0, drpProgress([{ from: '2026-01-00', to: '2026-01-10' }]).days);
+eq('logbook impossible date not in week', 'empty', logbookWeekStatus([{ date: '2026-11-31' }], '2026-11-30'));
+eq('week start impossible date', 'empty', logbookWeekStatus([{ date: '2026-12-01' }], '2026-02-30'));
 eq('DRP gap', 20, drpProgress([{ from: '2026-01-01', to: '2026-01-10' }, { from: '2026-02-01', to: '2026-02-10' }]).days);
 eq('DRP reversed/invalid ignored', 10, drpProgress([{ from: '2026-01-10', to: '2026-01-01' }, { from: 'x', to: '2026-01-01' }, null, { from: '2026-01-01', to: '2026-01-10' }]).days);
 eq('DRP across leap day', 29, drpProgress([{ from: '2028-02-01', to: '2028-02-29' }]).days);
