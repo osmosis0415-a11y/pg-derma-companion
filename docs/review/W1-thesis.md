@@ -1,0 +1,153 @@
+# W1 review: Thesis Studio, part 1 (logic and data)
+
+Screens come Saturday. This part is the calculations, form rules, scale list, consent templates and checklists, in `web/src/thesis-studio.js`. Tests are in `web/test/thesis-studio.test.js`. Every department can use it.
+
+The app calculates and fills in structure. It does not write thesis text. Nothing leaves the phone.
+
+## 1. Sample-size calculators
+
+All use a two-sided α. Z values are computed directly (Acklam's method, error below 1e-6 against SciPy); there is no lookup table. Every result is rounded **up**. Each result shows the formula, the working and the source.
+
+| Calculator | Formula | Worked example | App result | Source |
+|---|---|---|---|---|
+| Single proportion | n = Z² p(1−p) / d² | p = 0.5, d = 0.05, 95% → 384.15 | **385** | Lwanga & Lemeshow, WHO 1991 |
+| + finite population | n = n0 / (1 + (n0−1)/N) | as above, N = 1000 → 277.7 | **278** | Lwanga & Lemeshow 1991 |
+| + non-response | n / (1 − r) | 385, r = 10% → 427.8 | **428** | standard practice |
+| Single mean | n = Z² σ² / d² | σ = 15, d = 5 → 34.6 | **35** | Lwanga & Lemeshow 1991 |
+| Two means | n/group = 2(Zα/2 + Zβ)² σ² / Δ² | σ = 10, Δ = 5, α .05, power .8 → 62.8 | **63 / group** (126) | Kirkwood & Sterne 2003 ch. 35; Chow, Shao & Wang 2008 |
+| Two proportions, **no** CC (default) | [Zα/2 √(2p̄(1−p̄)) + Zβ √(p1q1 + p2q2)]² / (p1−p2)² | 0.6 vs 0.4, α .05, 80% → 96.9 | **97 / group** | Fleiss, Levin & Paik 2003 ch. 4 |
+| Two proportions, **with** CC | n′ = n/4 (1 + √(1 + 4/(n·abs(p1−p2))))² | same → 106.7 | **107 / group** | Fleiss, Levin & Paik 2003 ch. 4 |
+| Correlation | n = ((Zα/2 + Zβ)/C)² + 3, C = ½ ln((1+r)/(1−r)) | r = 0.3, α .05, 80% → 84.9 | **85** | Hulley et al., Designing Clinical Research, 4th ed., ch. 6 and App. 6C |
+
+Notes:
+- The two-proportions result always reports both numbers and says which one is used.
+- Two means uses the normal approximation. G*Power (t-based) gives about 1 more per group; the app shows this note.
+- Lwanga's printed tables give 384 for p = 0.5, d = 0.05 because they round to nearest. We round **up** to 385, which is the usual thesis convention. **Sriram: does your guide expect 384 or 385?**
+- With finite population correction and non-response, the order is: apply the correction, round up, inflate, round up again.
+- Not built yet: unequal group sizes (ratio k), relative precision, odds ratio, matched designs, and non-inferiority designs.
+
+Full citations (from memory; **edition and chapter numbers still need checking against the books**):
+- Lwanga SK, Lemeshow S. Sample size determination in health studies: a practical manual. Geneva: WHO; 1991.
+- Fleiss JL, Levin B, Paik MC. Statistical Methods for Rates and Proportions. 3rd ed. Wiley; 2003.
+- Chow SC, Shao J, Wang H. Sample Size Calculations in Clinical Research. 2nd ed. Chapman & Hall/CRC; 2008.
+- Kirkwood BR, Sterne JAC. Essential Medical Statistics. 2nd ed. Blackwell; 2003.
+- Hulley SB, Cummings SR, Browner WS, Grady DG, Newman TB. Designing Clinical Research. 4th ed. LWW; 2013.
+
+## 2. Questionnaire / CRF rules
+
+| Feature | Behaviour |
+|---|---|
+| Field types | likert, mcq, multi, numeric, date, text, bodymap, photo |
+| Checking answers | Range, whole numbers, options, real calendar dates (YYYY-MM-DD), required fields. Photo fields store only a key to a photo saved on the phone, never the image itself or a web link. |
+| Skip logic | `{field, op, value}` with `=`, `!=`, `>`, `<`, `in`. Conditions can be combined with `all` / `any`. A hidden field is not checked and is not scored. |
+| Scoring | Sum or mean. A reverse-scored item counts as (min + max − answer). A sum with any missing item shows no score; it does not fill the gap. A mean can set a minimum number of answered items. Score bands and flags are supported (for example, PHQ-9 item 9). |
+| Versions | A form can be edited freely until data entry starts. After that, an edit creates version +1 and the old version is locked. Each record keeps the version it was entered on. |
+
+## 3. Scale library
+
+| Scale | Status | Items built in? | Licence note (checked?) |
+|---|---|---|---|
+| PHQ-9 | free | yes | Pfizer released PHQ and GAD-7 without copyright restriction or charge in 2010 (**checked**: news-medical.net, 23 Jul 2010) |
+| GAD-7 | free | yes | as above (**checked**) |
+| Rosenberg Self-Esteem | public domain | yes | Univ. of Maryland Sociology: public domain, no fee or notice needed (**checked**: socy.umd.edu) |
+| NRS 0–10 | public domain | single-item format | general format, not owned by anyone |
+| VAS 0–100 | public domain | single-item format | general format, not owned by anyone |
+| Likert 5-point (agreement, frequency) | public domain | answer choices only | your own items need content validation and a pilot |
+| DLQI | permission needed | **no** | Cardiff University holds copyright; students and researchers may need a licence and fee; wording cannot be changed (**checked**: Cardiff DLQI page) |
+| CDLQI | permission needed | **no** | Cardiff, same route as DLQI (**not checked**) |
+| Skindex-29 | permission needed | **no** | copyright Chren; contact route via Mapi/ePROVIDE (**not checked**) |
+| SF-36 | permission needed | **no** | SF-36v2 is licensed (QualityMetric/Optum). The RAND-36 version is said to be free (**not checked**) |
+| EQ-5D | permission needed | **no** | EuroQol registration required (**not checked this session**) |
+| WHOQOL-BREF | permission needed | **no** | WHO copyright; permission request route (**not checked**) |
+| HADS | permission needed | **no** | GL Assessment (**not checked**) |
+
+Hindi and Telugu versions of any scale must be the validated published translations. The app will not offer a do-it-yourself translation.
+
+## 4. Consent form and patient information sheet
+
+Templates are available in English, Telugu and Hindi. Telugu and Hindi are marked **"verify with native speaker / IEC"**. Any `{{placeholder}}` left blank shows up as `[[name]]`, so a blank cannot go unnoticed.
+
+The elements come from ICMR National Ethical Guidelines 2017, Box 5.1 (**checked**):
+
+| # | Element |
+|---|---|
+| 1 | The study is research |
+| 2 | Purpose and methods in simple language |
+| 3 | Duration, visits, number of participants, how data is collected |
+| 4 | Expected benefits |
+| 5 | Foreseeable risks and discomfort |
+| 6 | How far confidentiality goes, and its limits |
+| 7 | Payment or reimbursement |
+| 8 | Free treatment and compensation for research-related injury |
+| 9 | Participation is voluntary; you can withdraw without penalty |
+| 10 | Contacts for the investigator and the IEC Member Secretary |
+| 11 | Alternative treatments (where applicable) |
+| 12 | Use of photographs and data, storage period, publication plan (where applicable) |
+
+The consent form includes: tick or initial statements, optional consent for photographs, and signatures (participant or thumb impression, legally acceptable representative, impartial witness, investigator).
+
+Template fields: studyTitle, studyPurpose, procedures, duration, visits, sampleSize, risks, benefits, alternatives, confidentialityLimits, photoUse, storagePeriod, payment, compensationPolicy, investigatorName, investigatorPhone, guideName, department, institution, iecContact, pisVersion, pisDate.
+
+## 5. IEC submission checklist
+
+| Item | Source |
+|---|---|
+| Covering letter (PI, guide, HOD) | ICMR 2017 Sec. 4 / IEC SOP |
+| IEC application form | IEC SOP |
+| Protocol with version and date | ICMR 2017 Sec. 4 |
+| Information sheet in English and each local language | ICMR 2017 Box 5.1 |
+| Consent form; assent form for ages 7–17 if children are included | ICMR 2017 Sec. 5 and 6 (section number not checked) |
+| Translation / back-translation certificate | common IEC rule (check your IEC SOP) |
+| CRF / questionnaires | ICMR 2017 Sec. 4 |
+| Permission letters for copyrighted scales | scale owner |
+| CVs; GCP or ethics training certificates | ICMR 2017 Sec. 4 / IEC SOP (not checked) |
+| Conflict-of-interest declaration | ICMR 2017 (section not checked) |
+| Budget and who pays | ICMR 2017 Sec. 4 |
+| Undertaking (follow the protocol, report SAEs, submit reports) | ICMR 2017 Sec. 4 |
+| Drug used off-label → is it an "academic clinical trial", and is CDSCO permission needed? | NDCT Rules 2019 (rule number not checked) |
+| Compensation or insurance for interventional studies | ICMR 2017; NDCT Rules 2019 Ch. VI (not checked) |
+| Plan to register on CTRI before the first participant is enrolled | CTRI FAQ (checked) |
+
+## 6. CTRI registration checklist
+
+These are the WHO Trial Registration Data Set fields plus CTRI-specific items. The CTRI FAQ was **checked**. The exact field labels in the CTRI data-set PDF were **not checked**: the page loaded, but its field list could not be read.
+
+| Item | Source |
+|---|---|
+| Secondary IDs | WHO TRDS |
+| Funding source | WHO TRDS |
+| Primary / secondary sponsor | WHO TRDS |
+| Public contact; scientific contact | WHO TRDS |
+| Public title; scientific title | WHO TRDS |
+| Countries; each Indian site and its site PI | WHO TRDS; CTRI FAQ |
+| Condition coded with ICD-10 | WHO TRDS; CTRI FAQ |
+| Intervention and comparator | WHO TRDS |
+| Inclusion/exclusion criteria, age, sex | WHO TRDS |
+| Study type and design | WHO TRDS |
+| First enrolment date (registration must come first; prospective-only since 1 Apr 2018) | WHO TRDS; CTRI FAQ |
+| Target sample size (total and India) | WHO TRDS; CTRI FAQ |
+| Recruitment status | WHO TRDS |
+| Primary and secondary outcomes with time points | WHO TRDS |
+| Ethics approval letter upload (mandatory) | CTRI FAQ |
+| DCGI/CDSCO approval if applicable | CTRI FAQ |
+| Completion date; IPD sharing statement | WHO TRDS |
+| Brief lay summary | CTRI form (field name not checked) |
+| PI and contacts each reply to the CTRI verification email | CTRI FAQ |
+| PG thesis studies are registered on CTRI; check whether your institution requires it | CTRI FAQ |
+
+## Not yet checked (please don't rely on these until checked)
+
+- The NDCT Rules 2019 rule, chapter and table numbers for consent, compensation and "academic clinical trial". The Rules are cited as a whole; the exact provision is marked "verify" in the code.
+- ICMR 2017 section numbers for the IEC submission documents, the assent age band and conflict of interest. Only Box 5.1 was checked.
+- The WHO TRDS version (1.3.1) and the exact CTRI form field labels.
+- Licence routes for CDLQI, Skindex-29, SF-36/RAND-36, EQ-5D, WHOQOL-BREF and HADS.
+- The Hulley App. 6C value (85 for r = 0.3): the formula gives 84.93, but the printed table was not checked. Edition and chapter numbers of the textbooks were not checked.
+- The Telugu and Hindi wording. It was machine-drafted and must be checked by a native speaker and the IEC.
+
+## Open questions for Sriram
+
+1. Your university's thesis chapter order and formatting (font, spacing, margins, page limit, how annexures are numbered). Is there a university or college circular we can follow?
+2. Your guide's or department's protocol format: are the section names and order different from Section 1 above?
+3. Which questionnaire or scale do you plan to use? If it needs permission (DLQI, etc.), have you applied, and do you have the official Telugu/Hindi version?
+4. Does your IEC have its own consent form and checklist format that should replace ours?
+5. Sample size: do you round up (385) or to nearest (384)? Does your study need unequal groups or an odds-ratio calculation?
