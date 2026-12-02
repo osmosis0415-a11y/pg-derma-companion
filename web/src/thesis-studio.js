@@ -31,34 +31,55 @@ const r4 = x => Math.round(x * 1e4) / 1e4;
 function zAlpha(alpha) { if (!(alpha > 0 && alpha < 1)) throw new RangeError('alpha must be in (0,1)'); return invNorm(1 - alpha / 2); }
 function zBeta(power) { if (!(power > 0 && power < 1)) throw new RangeError('power must be in (0,1)'); return invNorm(power); }
 const need = (ok, msg) => { if (!ok) throw new RangeError(msg); };
+/* Coerce inputs to numbers (UI fields arrive as strings). spec: {key: default}; REQUIRED = no default.
+   Blank optional values take the default; anything non-finite throws RangeError. */
+const REQUIRED = {};
+function nums(o, spec) {
+  const out = {}; o = o || {};
+  Object.keys(spec).forEach(k => {
+    const raw = o[k], blank = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
+    if (blank) { need(spec[k] !== REQUIRED, k + ' is required'); out[k] = spec[k]; return; }
+    const v = typeof raw === 'number' ? raw : (typeof raw === 'string' ? Number(raw.trim()) : NaN);
+    need(Number.isFinite(v), k + ' must be a finite number');
+    out[k] = v;
+  });
+  return out;
+}
+const asBool = v => v === true || v === 'true' || v === 1 || v === '1';
 
 /* Single proportion (prevalence survey). d = absolute precision (e.g. 0.05 = ±5 percentage points). */
-function ssSingleProportion({ p, d, alpha = 0.05, N = null, nonResponse = 0 }) {
+function ssSingleProportion(o) {
+  const { p, d, alpha, N, nonResponse } = nums(o, { p: REQUIRED, d: REQUIRED, alpha: 0.05, N: null, nonResponse: 0 });
   need(p > 0 && p < 1, 'p must be in (0,1)'); need(d > 0 && d < 1, 'd must be in (0,1)');
   need(nonResponse >= 0 && nonResponse < 1, 'nonResponse must be in [0,1)');
   const z = zAlpha(alpha), n0 = z * z * p * (1 - p) / (d * d), steps = [];
   steps.push(`Z(1−α/2) = ${r4(z)} for two-sided α = ${alpha}`);
   steps.push(`n0 = ${r4(z)}² × ${p} × ${r4(1 - p)} / ${d}² = ${r4(n0)}`);
   let n = n0;
-  if (N) { need(N > 1, 'N must be > 1'); n = n0 / (1 + (n0 - 1) / N); steps.push(`Finite population correction (N = ${N}): n = n0 / (1 + (n0 − 1)/N) = ${r4(n)}`); }
+  if (N !== null) { need(N > 1, 'N must be > 1'); n = n0 / (1 + (n0 - 1) / N); steps.push(`Finite population correction (N = ${N}): n = n0 / (1 + (n0 − 1)/N) = ${r4(n)}`); }
   let nInt = ceilUp(n); steps.push(`Round up: ${nInt}`);
   if (nonResponse) { const inf = ceilUp(nInt / (1 - nonResponse)); steps.push(`Inflate for ${nonResponse * 100}% non-response: ${nInt} / (1 − ${nonResponse}) = ${r4(nInt / (1 - nonResponse))} → ${inf}`); nInt = inf; }
-  return { n: nInt, total: nInt, formula: 'n = Z(1−α/2)² × p(1−p) / d²; FPC: n = n0 / (1 + (n0−1)/N); non-response: n / (1 − r)', steps, source: SS_SOURCES.lwanga };
+  const warnings = [];
+  if (d >= p || d >= 1 - p) warnings.push(`Precision d = ${d} is not smaller than p = ${p} (or 1 − p = ${r4(1 - p)}): the interval p ± d would reach 0 or 1. Choose a smaller d (for a rare or very common outcome, d is often set relative to p).`);
+  return { n: nInt, total: nInt, warnings, formula: 'n = Z(1−α/2)² × p(1−p) / d²; FPC: n = n0 / (1 + (n0−1)/N); non-response: n / (1 − r)', steps, source: SS_SOURCES.lwanga };
 }
 
 /* Single mean. d = absolute precision in the units of the measurement. */
-function ssSingleMean({ sd, d, alpha = 0.05, N = null, nonResponse = 0 }) {
+function ssSingleMean(o) {
+  const { sd, d, alpha, N, nonResponse } = nums(o, { sd: REQUIRED, d: REQUIRED, alpha: 0.05, N: null, nonResponse: 0 });
   need(sd > 0, 'sd must be > 0'); need(d > 0, 'd must be > 0'); need(nonResponse >= 0 && nonResponse < 1, 'nonResponse must be in [0,1)');
   const z = zAlpha(alpha), n0 = z * z * sd * sd / (d * d), steps = [`Z(1−α/2) = ${r4(z)}`, `n0 = ${r4(z)}² × ${sd}² / ${d}² = ${r4(n0)}`];
   let n = n0;
-  if (N) { need(N > 1, 'N must be > 1'); n = n0 / (1 + (n0 - 1) / N); steps.push(`Finite population correction (N = ${N}): ${r4(n)}`); }
+  if (N !== null) { need(N > 1, 'N must be > 1'); n = n0 / (1 + (n0 - 1) / N); steps.push(`Finite population correction (N = ${N}): ${r4(n)}`); }
   let nInt = ceilUp(n); steps.push(`Round up: ${nInt}`);
   if (nonResponse) { nInt = ceilUp(nInt / (1 - nonResponse)); steps.push(`Inflate for ${nonResponse * 100}% non-response → ${nInt}`); }
   return { n: nInt, total: nInt, formula: 'n = Z(1−α/2)² × σ² / d²', steps, source: SS_SOURCES.lwanga };
 }
 
 /* Two independent proportions, equal groups. Fleiss formula without CC; with CC (Fleiss, Tytun & Ury 1980) as an option. */
-function ssTwoProportions({ p1, p2, alpha = 0.05, power = 0.8, continuityCorrection = false, nonResponse = 0 }) {
+function ssTwoProportions(o) {
+  const { p1, p2, alpha, power, nonResponse } = nums(o, { p1: REQUIRED, p2: REQUIRED, alpha: 0.05, power: 0.8, nonResponse: 0 });
+  const continuityCorrection = asBool(o && o.continuityCorrection);
   need(p1 > 0 && p1 < 1 && p2 > 0 && p2 < 1, 'p1, p2 must be in (0,1)'); need(p1 !== p2, 'p1 must differ from p2');
   need(nonResponse >= 0 && nonResponse < 1, 'nonResponse must be in [0,1)');
   const za = zAlpha(alpha), zb = zBeta(power), pbar = (p1 + p2) / 2, delta = Math.abs(p1 - p2);
@@ -75,7 +96,8 @@ function ssTwoProportions({ p1, p2, alpha = 0.05, power = 0.8, continuityCorrect
 }
 
 /* Two independent means, equal groups, common SD. */
-function ssTwoMeans({ sd, delta, alpha = 0.05, power = 0.8, nonResponse = 0 }) {
+function ssTwoMeans(o) {
+  const { sd, delta, alpha, power, nonResponse } = nums(o, { sd: REQUIRED, delta: REQUIRED, alpha: 0.05, power: 0.8, nonResponse: 0 });
   need(sd > 0, 'sd must be > 0'); need(delta > 0, 'delta (difference to detect) must be > 0'); need(nonResponse >= 0 && nonResponse < 1, 'nonResponse must be in [0,1)');
   const za = zAlpha(alpha), zb = zBeta(power), nRaw = 2 * Math.pow(za + zb, 2) * sd * sd / (delta * delta);
   const steps = [`Zα/2 = ${r4(za)}, Zβ = ${r4(zb)}`, `n = 2 × (${r4(za)} + ${r4(zb)})² × ${sd}² / ${delta}² = ${r4(nRaw)}`];
@@ -86,7 +108,8 @@ function ssTwoMeans({ sd, delta, alpha = 0.05, power = 0.8, nonResponse = 0 }) {
 }
 
 /* Correlation coefficient (H0: rho = 0), Fisher z. */
-function ssCorrelation({ r, alpha = 0.05, power = 0.8, nonResponse = 0 }) {
+function ssCorrelation(o) {
+  const { r, alpha, power, nonResponse } = nums(o, { r: REQUIRED, alpha: 0.05, power: 0.8, nonResponse: 0 });
   need(r !== 0 && Math.abs(r) < 1, 'r must be non-zero and |r| < 1'); need(nonResponse >= 0 && nonResponse < 1, 'nonResponse must be in [0,1)');
   const za = zAlpha(alpha), zb = zBeta(power), C = 0.5 * Math.log((1 + Math.abs(r)) / (1 - Math.abs(r))), nRaw = Math.pow((za + zb) / C, 2) + 3;
   const steps = [`Zα/2 = ${r4(za)}, Zβ = ${r4(zb)}`, `C = 0.5 × ln((1 + ${Math.abs(r)})/(1 − ${Math.abs(r)})) = ${r4(C)}`, `n = ((Zα/2 + Zβ)/C)² + 3 = ${r4(nRaw)}`];
@@ -171,12 +194,46 @@ function evalCond(c, answers) {
   }
   throw new RangeError('unknown op ' + c.op);
 }
-function isShown(field, answers) { return evalCond(field && field.showIf, answers || {}); }
+function condFields(c, acc) {
+  acc = acc || [];
+  if (!c) return acc;
+  if (Array.isArray(c.all)) c.all.forEach(x => condFields(x, acc));
+  else if (Array.isArray(c.any)) c.any.forEach(x => condFields(x, acc));
+  else if (c.field != null) acc.push(c.field);
+  return acc;
+}
+/* Resolve visibility for a whole form. A field whose controlling field is hidden is hidden too: hidden answers are
+   treated as absent, recursively. Cycle guard: a field reached again while being resolved counts as hidden.
+   Returns {shown: {id: bool}, answers: answers with hidden fields removed}. */
+function resolveVisibility(form, answers) {
+  answers = answers || {};
+  const byId = {}; (form && form.fields || []).forEach(f => byId[f.id] = f);
+  const state = {};
+  function vis(id) {
+    if (state[id] === true || state[id] === false) return state[id];
+    if (state[id] === 'visiting') return false;
+    const f = byId[id]; if (!f) return true; /* not a form field (external value): taken as given */
+    state[id] = 'visiting';
+    const eff = {};
+    condFields(f.showIf).forEach(dep => { if (vis(dep)) eff[dep] = answers[dep]; });
+    const r = evalCond(f.showIf, eff);
+    state[id] = r; return r;
+  }
+  const shown = {}, eff = {};
+  Object.keys(byId).forEach(id => { shown[id] = vis(id); });
+  Object.keys(answers).forEach(k => { if (!(k in byId) || shown[k]) eff[k] = answers[k]; });
+  return { shown, answers: eff };
+}
+/* isShown(field, answers[, form]): pass the form to apply chained hiding; without it only the field's own condition is checked. */
+function isShown(field, answers, form) {
+  if (form) return resolveVisibility(form, answers).shown[field.id] !== false;
+  return evalCond(field && field.showIf, answers || {});
+}
 
 /* Validate a whole form: hidden fields are skipped (and their answers ignored). */
 function validateForm(form, answers) {
-  const errors = {};
-  (form.fields || []).forEach(f => { if (!isShown(f, answers)) return; const r = validateField(f, answers[f.id]); if (!r.ok) errors[f.id] = r.error; });
+  const errors = {}, vis = resolveVisibility(form, answers);
+  (form.fields || []).forEach(f => { if (!vis.shown[f.id]) return; const r = validateField(f, vis.answers[f.id]); if (!r.ok) errors[f.id] = r.error; });
   return { ok: Object.keys(errors).length === 0, errors };
 }
 
@@ -186,7 +243,8 @@ function validateForm(form, answers) {
 function scoreForm(form, answers) {
   const s = form.scoring; if (!s) return null;
   const byId = {}; (form.fields || []).forEach(f => byId[f.id] = f);
-  const items = (s.items || []).filter(id => byId[id] && isShown(byId[id], answers));
+  const vis = resolveVisibility(form, answers); answers = vis.answers;
+  const items = (s.items || []).filter(id => byId[id] && vis.shown[id]);
   const rev = new Set(s.reverse || []), vals = [], missing = [];
   items.forEach(id => {
     const f = byId[id], raw = answers[id];
@@ -214,8 +272,9 @@ function bumpVersion(form, hasData) {
   if (!hasData && !form.locked) { const f = clone(form); f.version = v; return { form: f, frozen: null }; }
   const old = clone(form); old.version = v; old.locked = true; delete old.history;
   const next = clone(form); next.version = v + 1; next.locked = false;
-  next.history = (form.history || []).concat([old]);
-  return { form: next, frozen: deepFreeze(clone(old)) };
+  const frozenOld = deepFreeze(clone(old));
+  next.history = Object.freeze(clone(form.history || []).map(deepFreeze).concat([frozenOld]));
+  return { form: next, frozen: frozenOld };
 }
 function stampRecord(form, answers) { return { formId: form.id, formVersion: form.version || 1, answers: clone(answers) }; }
 function formForRecord(form, record) {
@@ -484,6 +543,6 @@ const CTRI_CHECKLIST = [
 
 const CHECKLISTS = { iec: IEC_CHECKLIST, ctri: CTRI_CHECKLIST };
 
-return { invNorm, ssSingleProportion, ssSingleMean, ssTwoProportions, ssTwoMeans, ssCorrelation, SS_SOURCES, FIELD_TYPES, validateField, validateForm, isShown, evalCond, scoreForm, bumpVersion, stampRecord, formForRecord, SCALE_LIBRARY, formFromScale, TEMPLATES, fillTemplate, missingPlaceholders, CHECKLISTS };
+return { resolveVisibility, invNorm, ssSingleProportion, ssSingleMean, ssTwoProportions, ssTwoMeans, ssCorrelation, SS_SOURCES, FIELD_TYPES, validateField, validateForm, isShown, evalCond, scoreForm, bumpVersion, stampRecord, formForRecord, SCALE_LIBRARY, formFromScale, TEMPLATES, fillTemplate, missingPlaceholders, CHECKLISTS };
 })();
 if (typeof module !== 'undefined') module.exports = ThesisStudio;

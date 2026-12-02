@@ -24,6 +24,8 @@ Notes:
 - Two means uses the normal approximation. G*Power (t-based) gives about 1 more per group; the app shows this note.
 - Lwanga's printed tables give 384 for p = 0.5, d = 0.05 because they round to nearest. We round **up** to 385, which is the usual thesis convention. **Sriram: does your guide expect 384 or 385?**
 - With finite population correction and non-response, the order is: apply the correction, round up, inflate, round up again.
+- Inputs typed as text ("0.3") are converted to numbers. Blank, non-numeric or infinite values are rejected with a message instead of giving NaN or Infinity.
+- Single proportion warns when d ≥ p or d ≥ 1 − p, because the interval p ± d would then reach 0 or 1.
 - Not built yet: unequal group sizes (ratio k), relative precision, odds ratio, matched designs, and non-inferiority designs.
 
 Full citations (from memory; **edition and chapter numbers still need checking against the books**):
@@ -39,9 +41,9 @@ Full citations (from memory; **edition and chapter numbers still need checking a
 |---|---|
 | Field types | likert, mcq, multi, numeric, date, text, bodymap, photo |
 | Checking answers | Range, whole numbers, options, real calendar dates (YYYY-MM-DD), required fields. Photo fields store only a key to a photo saved on the phone, never the image itself or a web link. |
-| Skip logic | `{field, op, value}` with `=`, `!=`, `>`, `<`, `in`. Conditions can be combined with `all` / `any`. A hidden field is not checked and is not scored. |
+| Skip logic | `{field, op, value}` with `=`, `!=`, `>`, `<`, `in`. Conditions can be combined with `all` / `any`. A hidden field is not checked and is not scored, and its answer is ignored. Hiding passes down a chain: if b depends on a and c depends on b, then hiding b also hides c. Conditions that loop back on themselves hide the fields involved rather than freezing the app. |
 | Scoring | Sum or mean. A reverse-scored item counts as (min + max − answer). A sum with any missing item shows no score; it does not fill the gap. A mean can set a minimum number of answered items. Score bands and flags are supported (for example, PHQ-9 item 9). |
-| Versions | A form can be edited freely until data entry starts. After that, an edit creates version +1 and the old version is locked. Each record keeps the version it was entered on. |
+| Versions | A form can be edited freely until data entry starts. After that, an edit creates version +1 and the old version is locked, along with every earlier version kept in its history. Each record keeps the version it was entered on. |
 
 ## 3. Scale library
 

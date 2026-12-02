@@ -120,4 +120,49 @@ eq('fill leaves unfilled visible', 'Study X by [[investigatorName]]', T.fillTemp
 eq('protocol has budget + timeline', true, ['timeline', 'budget', 'hypothesis'].every(id => T.TEMPLATES.protocol.some(s => s.id === id && s.guide)));
 eq('checklist items all sourced', true, T.CHECKLISTS.iec.concat(T.CHECKLISTS.ctri).every(i => i.item && i.source));
 
+/* QA round 1 */
+/* (1) chained skip logic: c depends on b which depends on a */
+const chain = { fields: [{ id: 'a', type: 'mcq', options: ['y', 'n'] }, { id: 'b', type: 'mcq', options: ['y', 'n'], showIf: { field: 'a', op: '=', value: 'y' } },
+  { id: 'c', type: 'text', required: true, showIf: { field: 'b', op: '=', value: 'y' } }] };
+eq('chain: b hidden when a=n', false, T.isShown(chain.fields[1], { a: 'n', b: 'y' }, chain));
+eq('chain: c hidden because b hidden', false, T.isShown(chain.fields[2], { a: 'n', b: 'y' }, chain));
+eq('chain: validateForm ok when controller hidden', { ok: true, errors: {} }, T.validateForm(chain, { a: 'n', b: 'y' }));
+eq('chain: c required when a=y,b=y', { c: 'required' }, T.validateForm(chain, { a: 'y', b: 'y' }).errors);
+eq('chain: hidden answers removed', { a: 'n' }, T.resolveVisibility(chain, { a: 'n', b: 'y', c: 'x' }).answers);
+const cyc = { fields: [{ id: 'x', type: 'text', showIf: { field: 'y', op: '=', value: '1' } }, { id: 'y', type: 'text', showIf: { field: 'x', op: '=', value: '1' } }] };
+eq('cycle guard: no hang, both hidden', { x: false, y: false }, T.resolveVisibility(cyc, { x: '1', y: '1' }).shown);
+const chainScore = { fields: [{ id: 'g', type: 'mcq', options: ['y', 'n'] }, { id: 'h', type: 'likert', showIf: { field: 'g', op: '=', value: 'y' } },
+  { id: 'k', type: 'likert', showIf: { field: 'h', op: '>', value: 0 } }, { id: 'm', type: 'likert' }], scoring: { method: 'sum', items: ['h', 'k', 'm'] } };
+eq('chain: scoring ignores chained-hidden items', 2, T.scoreForm(chainScore, { g: 'n', h: 3, k: 4, m: 2 }).score);
+
+/* (2) numeric strings coerced; non-finite rejected */
+eq('2-props string inputs', T.ssTwoProportions({ p1: 0.3, p2: 0.5 }).perGroup, T.ssTwoProportions({ p1: '0.3', p2: '0.5' }).perGroup);
+out(Number.isFinite(T.ssTwoProportions({ p1: '0.3', p2: '0.5' }).perGroup), '2-props string result finite', true, true);
+eq('2-props CC as string "true"', 107, T.ssTwoProportions({ p1: '0.6', p2: '0.4', continuityCorrection: 'true' }).perGroup);
+throws('correlation r="0" rejected', () => T.ssCorrelation({ r: '0' }));
+eq('correlation r="0.3"', 85, T.ssCorrelation({ r: '0.3' }).n);
+eq('1-prop strings incl. N', 278, T.ssSingleProportion({ p: '0.5', d: '0.05', N: '1000' }).n);
+eq('1-prop blank N ignored', 385, T.ssSingleProportion({ p: '0.5', d: '0.05', N: '' }).n);
+eq('1-mean strings', 35, T.ssSingleMean({ sd: '15', d: '5' }).n);
+eq('2-means strings', 63, T.ssTwoMeans({ sd: '10', delta: '5', alpha: '0.05', power: '0.8' }).perGroup);
+throws('2-means sd="abc" rejected', () => T.ssTwoMeans({ sd: 'abc', delta: 5 }));
+throws('2-means delta=Infinity rejected', () => T.ssTwoMeans({ sd: 10, delta: Infinity }));
+throws('1-prop p=NaN rejected', () => T.ssSingleProportion({ p: NaN, d: 0.05 }));
+throws('1-prop missing d rejected', () => T.ssSingleProportion({ p: 0.5 }));
+throws('2-props alpha="x" rejected', () => T.ssTwoProportions({ p1: 0.6, p2: 0.4, alpha: 'x' }));
+throws('correlation power=1 rejected', () => T.ssCorrelation({ r: 0.3, power: 1 }));
+
+/* (3) history entries frozen */
+const h2 = T.bumpVersion(T.bumpVersion(form, true).form, true).form;
+eq('history array frozen', true, Object.isFrozen(h2.history));
+eq('every history entry deep-frozen', true, h2.history.every(h => Object.isFrozen(h) && Object.isFrozen(h.fields) && Object.isFrozen(h.fields[0])));
+try { h2.history[0].fields.push({ id: 'z' }); } catch (e) { /* strict-mode TypeError expected */ }
+eq('history v1 cannot be edited', 1, h2.history[0].fields.length);
+
+/* (4) single proportion precision warning */
+eq('1-prop no warning p .5 d .05', 0, T.ssSingleProportion({ p: 0.5, d: 0.05 }).warnings.length);
+eq('1-prop warns d >= p', 1, T.ssSingleProportion({ p: 0.03, d: 0.05 }).warnings.length);
+eq('1-prop warns d >= 1-p', 1, T.ssSingleProportion({ p: 0.97, d: 0.05 }).warnings.length);
+eq('1-prop warns d == p', 1, T.ssSingleProportion({ p: 0.05, d: 0.05 }).warnings.length);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASS');
