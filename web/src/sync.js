@@ -54,12 +54,46 @@ function mergeDB(base, local, remote) {
   const out = {};
   for (const k of Object.keys(remote)) out[k] = remote[k];
   for (const k of Object.keys(local)) if (!(k in out)) out[k] = local[k];
-  for (const k of SYNC_COLLS) out[k] = merge3Arr(base && base[k], local[k], remote[k]);
+  for (const k of SYNC_COLLS) out[k] = (k === 'logbook' ? mergeLogbook : merge3Arr)(base && base[k], local[k], remote[k]);
   for (const k of SYNC_OBJS) out[k] = merge3Obj(base && base[k], local[k], remote[k]);
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
+  if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
+}
+/* Logbook: same 3-way merge, but a supervisor-signed (locked) entry always wins over an unlocked copy of it,
+   and a locked entry is never dropped by a delete from the other side. */
+function mergeLogbook(b, l, r) {
+  const out = merge3Arr(b, l, r), at = new Map(out.map((x, i) => [x.id, i]));
+  const L = new Map((l || []).map(x => [x.id, x])), R = new Map((r || []).map(x => [x.id, x]));
+  for (const id of new Set([...L.keys(), ...R.keys()])) {
+    const lx = L.get(id), rx = R.get(id), lk = isLocked(lx), rk = isLocked(rx);
+    if (!lk && !rk) continue;
+    const win = lk && rk ? (at.has(id) ? out[at.get(id)] : lx) : lk ? lx : rx;
+    if (at.has(id)) out[at.get(id)] = win; else { at.set(id, out.length); out.push(win); }
+  }
+  return out;
+}
+/* D.nmc (NMC core, beta): arrays of {id} merge per record, objects per key, so edits on two devices both survive.
+   Defensive: a malformed side never aborts sync, and prototype keys are skipped. */
+const NMC_BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
+const nmcPlain = x => x && typeof x === 'object' && !Array.isArray(x) ? x : null;
+const nmcArr = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object' && e.id != null) : [];
+const nmcKeys = (...os) => [...new Set(os.flatMap(o => o ? Object.keys(o) : []))].filter(k => !NMC_BAD_KEYS.includes(k));
+function mergeNmc(b, l, r) {
+  l = nmcPlain(l); r = nmcPlain(r); b = nmcPlain(b) || {};
+  if (!l && !r) return undefined; if (!l) l = r; if (!r) r = l;   /* one side malformed: keep the good side as-is */
+  const o = {};
+  for (const k of nmcKeys(l, r)) {
+    const lv = l[k], rv = r[k];
+    if (Array.isArray(lv) || Array.isArray(rv) || Array.isArray(b[k])) o[k] = merge3Arr(nmcArr(b[k]), nmcArr(lv), nmcArr(rv));
+    else if (nmcPlain(lv) || nmcPlain(rv)) { const bb = nmcPlain(b[k]) || {}, ll = nmcPlain(lv) || {}, rr = nmcPlain(rv) || {}, m = {};
+      for (const j of nmcKeys(ll, rr)) { const v = merge3Val(bb[j], ll[j], rr[j]); if (v !== undefined) m[j] = v; }
+      o[k] = m; }
+    else o[k] = merge3Val(b[k], lv, rv);
+  }
+  return o;
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };
 async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }

@@ -4,7 +4,7 @@ try: BUILD += '-' + subprocess.check_output(['git','rev-parse','--short','HEAD']
 except Exception: pass
 S = pathlib.Path(__file__).parent/'src'
 OUT = pathlib.Path(__file__).parent.parent/'dist'; OUT.mkdir(exist_ok=True)
-js = '\n'.join((S/f).read_text() for f in ['firebase-config.js','data.js','scores.js','thesis-studio.js','thesis-stats.js','thesis-docx.js','maps.js','icons.js','studybank.js','core.js','errlog.js','views1.js','views2.js','batch.js','calls.js','groupcall.js','study.js','journal.js','community.js','social.js','sync.js','usage.js','gate.js','studio.js','app.js'])
+js = '\n'.join((S/f).read_text() for f in ['firebase-config.js','data.js','scores.js','thesis-studio.js','thesis-stats.js','thesis-docx.js','maps.js','depts/registry.js','depts/derma-icd10.js','depts/derma.js','depts/compliance.js','nmc-core.js','icons.js','studybank.js','core.js','errlog.js','views1.js','views2.js','nmc.js','batch.js','calls.js','groupcall.js','study.js','journal.js','community.js','social.js','sync.js','usage.js','gate.js','studio.js','app.js'])
 js = re.sub(r"^if \(typeof module !== 'undefined'\) module\.exports = .*$", '', js, flags=re.M)  # node-test exports are stripped from the bundle
 html = (S/'shell.html').read_text().replace('/*CSS*/', (S/'style.css').read_text()).replace('/*JS*/', js).replace('__BUILD__', BUILD)
 pathlib.Path(OUT/'index.html').write_text(html)

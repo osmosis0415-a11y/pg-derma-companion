@@ -243,12 +243,13 @@ function vLogbook() {
   ${chips('lr', [['', 'All roles'], ...ROLES.map(r => [r, r])], role)}
   <div class="chips scroll">${[['', 'All categories'], ...[...new Set(PROCEDURES.map(p => p[1]))].map(c => [c, c])].map(([k, l]) => `<a class="chip${k === cat ? ' on' : ''}" href="${qs({ c: k })}">${l}</a>`).join('')}</div>
   <div class="btnrow wrap"><button class="btn sm" data-act="logxlsx">⬇ Excel</button><button class="btn sm ghost" data-act="logpdf">🖨 PDF (print)</button><a class="btn sm ghost" href="#/targets">🎯 Targets</a></div>
-  <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${l.id}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
+  <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${l.id}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}${isLocked(l) ? ' · signed (locked)' : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
   $('[data-group="lr"]').addEventListener('click', () => setTimeout(() => go(qs({ r: getChips('lr') }))));
 }
 function vLogAdd() {
   const ex = ROUTE.q.id ? D.logbook.find(l => l.id === ROUTE.q.id) : null, v = ROUTE.q.vid ? V(ROUTE.q.vid) : (ex?.vid ? V(ex.vid) : null);
   const p = v ? P(v.pid) : ex?.pid ? P(ex.pid) : null;
+  if (ex && isLocked(ex)) { setTitle('Signed entry'); main().innerHTML = `<div class="card"><p class="warn">Signed by ${esc(ex.signedBy)} on ${fmt(ex.signedAt)}. Signed entries are locked and cannot be edited or deleted.</p><p><b>${esc(ex.proc)}</b></p><p class="small">${fmt(ex.date)} · ${esc(ex.role)} · ${esc(ex.year)}${ex.supervisor ? ' · ' + esc(ex.supervisor) : ''}</p></div>`; return; }
   setTitle(ex ? 'Edit entry' : 'Log procedure');
   const recent = [...new Set(D.logbook.slice(-30).map(l => l.proc))].slice(-8);
   main().innerHTML = `<div class="form card">
@@ -267,6 +268,7 @@ function vLogAdd() {
 }
 ACT.lpick = el => { const s = $('#l_proc'), v = el.dataset.v; if ([...s.options].some(o => o.value === v)) { s.value = v; $('#l_other').hidden = true; } else { s.value = '__other'; $('#l_other').hidden = false; $('#l_other').value = v; } };
 ACT.logsave = el => {
+  if (el.dataset.id && isLocked(D.logbook.find(l => l.id === el.dataset.id))) return toast('This entry is signed and locked');
   let pid = el.dataset.pid || null;
   if (!pid && val('l_uhid')) { const p = D.patients.find(x => x.uhid.toLowerCase() === val('l_uhid').toLowerCase()); if (p) pid = p.id; }
   const proc = val('l_proc') === '__other' ? val('l_other') : val('l_proc'); if (!proc) return toast('Choose a procedure');
@@ -275,7 +277,7 @@ ACT.logsave = el => {
   if (el.dataset.id) Object.assign(D.logbook.find(l => l.id === el.dataset.id), data); else D.logbook.push(Object.assign({ id: uid() }, data));
   Store.save(); toast('Logged'); history.back();
 };
-ACT.logdel = async el => { if (!(await uiConfirm('Delete entry?'))) return; D.logbook = D.logbook.filter(l => l.id !== el.dataset.id); Store.save(); history.back(); };
+ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.id))) return toast('This entry is signed and locked'); if (!(await uiConfirm('Delete entry?'))) return; D.logbook = D.logbook.filter(l => l.id !== el.dataset.id); Store.save(); history.back(); };
 function vTargets() {
   setTitle('Logbook targets');
   main().innerHTML = `<p class="small muted">Defaults are placeholders. Set these to your department's / university's minimum requirements for the full residency.</p>
@@ -475,7 +477,8 @@ function vMore() {
   const perf = D.logbook.filter(l => l.role === 'Performed').length;
   const t = [['#/batch', 'users', 'Batch'], ['#/journal', 'news', 'Journal'], ['#/logbook', 'book', 'Logbook'], ['#/thesis', 'grad', 'Thesis'], ['#/inv', 'flask', 'Reports'], ['#/cal', 'calendar', 'Follow-ups'], ['#/analytics', 'chart', 'Analytics'], ['#/formulary', 'pill', 'Formulary'], ['#/checklists', 'check', 'OT lists'], ['#/settings', 'settings', 'Settings']];
   if (amAdmin()) t.unshift(['#/admin', 'shield', 'Admin']);
-  if (typeof studioOn === 'function' && studioOn()) t.splice(4, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
+  if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
+  if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
   const ph = [...D.photos].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   main().innerHTML = `${inviteCardHTML()}<section class="prof">
     <div class="phead"><div class="pbig hot">${esc(initials(s.name || 'PG'))}</div>
@@ -506,6 +509,7 @@ function vSettings() {
   <p class="small muted">Data is encrypted with AES-256-GCM using a key derived from your PIN (PBKDF2, 310k iterations). The PIN is never stored. <b>If you forget it, data cannot be recovered</b> — keep backups.</p></div>
   ${USAGE_ENABLED && Gate.enabled() ? `<div class="card"><h3>Privacy</h3><label class="row"><input type="checkbox" id="s_usage" data-act="usageshare" ${Usage.on() ? 'checked' : ''}> <span>${esc(USAGE_LABEL)}</span></label>
   <p class="small muted">${esc(USAGE_DESC)}</p>${s.usageDel ? '<p class="small muted">Your usage record will be deleted when you\'re back online.</p>' : ''}</div>` : ''}
+  ${betaDeptsCardHTML()}
   <div class="card"><h3>Batch hub</h3><p class="small muted">Shared batch calendar and anonymous logbook comparison (Firebase). ${D.batch ? 'Member of <b>' + esc(D.batch.name) + '</b>.' : 'Not joined.'}</p><a class="btn sm ghost" href="#/batch">Open batch hub</a> ${D.settings.fbConfig ? '<button class="btn sm ghost" data-act="fbcfgclear">Remove custom Firebase config</button>' : ''}</div>
   <div class="card"><h3>Install on your phone</h3><p class="small">Android (Chrome): ⋮ menu → <b>Install app</b> / Add to Home screen.<br>iPhone / iPad (Safari): Share → <b>Add to Home Screen</b>.<br>Once installed, the app works fully offline.</p></div>
   <div class="card"><h3>Danger zone</h3><button class="btn sm danger" data-act="wipe">Erase all data on this device</button></div>

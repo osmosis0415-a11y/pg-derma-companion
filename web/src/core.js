@@ -77,7 +77,7 @@ const Vault = {
 let D = null;
 const EMPTY_DB = () => ({
   v: 1,
-  settings: { name: '', residencyStart: '', unit: '', lang: 'en', lockMin: 15, procTargets: {}, sampleCase: 30, sampleControl: 30 },
+  settings: { name: '', residencyStart: '', unit: '', lang: 'en', lockMin: 15, procTargets: {}, sampleCase: 30, sampleControl: 30, dept: 'derma', betaDepts: false },
   patients: [], visits: [], scores: [], pins: [], photos: [], logbook: [], inv: [], reminders: [],
   formulary: [], templates: {}, checks: {},
   thesis: null, study: null, studyCloud: [], community: null
