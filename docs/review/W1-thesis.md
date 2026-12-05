@@ -153,3 +153,46 @@ These are the WHO Trial Registration Data Set fields plus CTRI-specific items. T
 3. Which questionnaire or scale do you plan to use? If it needs permission (DLQI, etc.), have you applied, and do you have the official Telugu/Hindi version?
 4. Does your IEC have its own consent form and checklist format that should replace ours?
 5. Sample size: do you round up (385) or to nearest (384)? Does your study need unequal groups or an odds-ratio calculation?
+
+# Part 2: statistics, master chart, references, assembly, screens
+
+Shown only when the "Beta departments" setting is on (`D.settings.betaDepts === true`). With it off the app is exactly as before; the old Thesis tracker and its SPSS export are unchanged. Turning it on adds a **Thesis Studio (beta)** tile on the Profile page (`#/studio`).
+
+Files: `web/src/thesis-stats.js` (statistics), `web/src/thesis-docx.js` (master chart, Vancouver, timeline, thesis assembly, .docx writer), `web/src/studio.js` (screens). Tests: `web/test/thesis-stats.test.js` (reference values from SciPy, script `thesis-stats-ref.py`), `web/test/thesis-docx.test.js`, `web/test/e2e-studio.mjs`.
+
+## What it does
+
+| Tab | What you get |
+|---|---|
+| Forms | Your forms, a blank-form builder (field code, type, options, range, "show only if", required, "identifies the participant"), and the scale library with licence badges. Permission-needed scales have no Add button. Once a record is entered the version is locked; edits make the next version. |
+| Data entry | Phone entry of one participant: Study ID, date, optional name/UHID/phone (kept encrypted, left out of exports). Skip logic and the score update as you tap; errors show under each field. |
+| Paper form | Printable form with the same codes as the master chart, for wards without a phone. |
+| Master chart | One row per participant, SPSS-style codes, codebook. CSV (Excel, UTF-8) with the codebook below the data, or an Excel file with two sheets. Identifiers only if you tick the box and confirm. Photos are exported as a count, never as images. |
+| Analysis | Descriptive, frequencies, chi-square, Fisher exact 2×2, Student and Welch t, Mann-Whitney U, one-way ANOVA, Kruskal-Wallis, paired t, Wilcoxon signed-rank, Pearson, Spearman. Each result shows the formula and the source, a simple chart and a table. |
+| Results draft | One plain sentence per saved analysis with the numbers and whether p is below your α. Labelled "Draft — edit in your own words". No interpretation. |
+| References | Manual entry, formatted in Vancouver (ICMJE/NLM): first 6 authors then "et al.", page ranges shortened (606-613 → 606-13), DOI and PMID at the end. |
+| Assembly | Title page fields, one text box per chapter (your writing), then .docx export or print to PDF. The app inserts the saved results tables, the bibliography and the annexures (consent/PIS in the chosen languages, proforma, master chart key). Empty chapters show "[not written yet]"; nothing is written for you. |
+| Timeline | Protocol, IEC, end of data collection, thesis submission (and any you add): days left, due within 30 days, overdue. |
+
+## Statistics choices (please check)
+
+- Mann-Whitney and Wilcoxon use the normal approximation with tie correction and **no** continuity correction by default (as SPSS reports). A continuity-corrected version is available in the engine and tested. Mann-Whitney also has an exact p for groups up to 25 with no ties.
+- Wilcoxon drops zero differences (Wilcoxon method) by default; the Pratt method is available.
+- Chi-square is Pearson without Yates correction; a warning appears when more than 20% of expected counts are below 5 (and suggests Fisher for 2×2). Yates is available in the engine.
+- Quartiles use the R / Excel QUARTILE.INC method (type 7). SPSS "Explore" uses a slightly different method (weighted average), so IQRs can differ a little from SPSS on small samples.
+- Every p-value was checked against SciPy 1.18.1 on 2 to 6 datasets per test (45 reference values plus distribution spot checks), matching to at least 6 significant figures; see `thesis-stats.test.js`.
+
+## Not done yet
+
+- PubMed look-up by PMID: needs a network call, which is not allowed in this round.
+- Word table of contents with page numbers, page numbers in the footer, and citation numbering checked against the order of citation in the chapters (the resident orders the list).
+- Editing a saved record (delete and re-enter for now); multi-visit (repeated) forms; chi-square for trend, McNemar, regression.
+- The Beta departments toggle in Settings comes from another branch.
+
+## Open questions for Sriram (Part 2)
+
+6. Your university's thesis order: is it Introduction, Aims and Objectives, Review of Literature, Materials and Methods, Observations and Results, Discussion, Conclusion, Summary, Bibliography, Annexures? Some universities put Summary before Bibliography and Conclusion inside Discussion.
+7. Font, spacing and margins: we use Times New Roman 12, 1.5 line spacing, A4, 1.5-inch left margin for binding. Is that what your university asks for?
+8. Does your guide expect Mann-Whitney / Wilcoxon p-values from SPSS (no continuity correction) or from R (with correction)? The default is SPSS.
+9. Should the master chart in the annexure be included by default, or only the master chart key?
+10. Analytics: opening the Thesis Studio screen is counted like other screens in the opt-in usage count (screen name only, no content). Is that OK?

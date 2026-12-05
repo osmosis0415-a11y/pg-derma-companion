@@ -36,6 +36,14 @@ function merge3Arr(b, l, r) {
 }
 function merge3Val(b, l, r) { const js = JSON.stringify; return js(l) === js(b) ? r : l; }
 function merge3Obj(b, l, r) { const o = {}; b = b || {}; l = l || {}; r = r || {}; for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) { const v = merge3Val(b[k], l[k], r[k]); if (v !== undefined) o[k] = v; } return o; }
+/* Thesis Studio (beta): lists merge by id; chapters/meta/consent merge per key. */
+function mergeStudio(b, l, r) {
+  if (!l) return r; if (!r) return l; b = b || {};
+  const o = Object.assign({}, r, l);
+  for (const k of ['forms', 'records', 'refs', 'deadlines', 'analyses']) o[k] = merge3Arr(b[k], l[k] || [], r[k] || []);
+  for (const k of ['chapters', 'meta', 'consent']) o[k] = merge3Obj(b[k], l[k], r[k]);
+  return o;
+}
 function mergeDB(base, local, remote) {
   const out = {};
   for (const k of Object.keys(remote)) out[k] = remote[k];
@@ -43,6 +51,7 @@ function mergeDB(base, local, remote) {
   for (const k of SYNC_COLLS) out[k] = merge3Arr(base && base[k], local[k], remote[k]);
   for (const k of SYNC_OBJS) out[k] = merge3Obj(base && base[k], local[k], remote[k]);
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
+  if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
 }
