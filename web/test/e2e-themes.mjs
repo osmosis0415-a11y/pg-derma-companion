@@ -5,7 +5,7 @@ import path from 'path';
 const SHOTS = fs.mkdtempSync(path.join(os.tmpdir(), 'pgd-e2e-'));
 const MOCK = fs.readFileSync(new URL('./fs-shared-mock.js', import.meta.url), 'utf8');
 const DLG = fs.readFileSync(new URL('./dlg-auto.js', import.meta.url), 'utf8');
-const base = 'http://127.0.0.1:9335';
+const base = 'http://127.0.0.1:' + (process.env.CDP_PORT || 9335), APP_URL = process.env.APP_URL || 'http://localhost:8765/';
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const chk = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
 const page = async target => {
   const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
@@ -22,10 +22,10 @@ const shot = async (P, n) => { await P.send('Page.bringToFront'); const r = awai
 const t1 = (await (await fetch(base + '/json')).json()).find(t => t.type === 'page');
 const t2 = await (await fetch(base + '/json/new?about:blank', { method: 'PUT' })).json();
 const A = await page(t1), B = await page(t2);
-await A.send('Page.navigate', { url: 'http://localhost:8765/' }); await sleep(1500);
+await A.send('Page.navigate', { url: APP_URL }); await sleep(1500);
 await A.ev(`localStorage.removeItem('fsmock'); $('#pin')&&($('#pin').value='1234');$('#pin2')&&($('#pin2').value='1234');$('#unlock')&&$('#unlock').click()`); await sleep(2000);
 await A.ev(`D.settings.name='Sriram'; __installFsMock('uA','sriramdeverashetty@gmail.com','Sriram'); Cloud.init(); (()=>{const o=JSON.parse(localStorage.fsmock||'{}');o['config/app']={layout:'insta'};localStorage.fsmock=JSON.stringify(o)})(); AppCfg.layout='insta'; localStorage.setItem('pgd_layout','insta'); AppCfg.apply()`); await sleep(300);
-await B.send('Page.navigate', { url: 'http://localhost:8765/' }); await sleep(1500);
+await B.send('Page.navigate', { url: APP_URL }); await sleep(1500);
 await B.ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sleep(2000);
 await B.ev(`D.settings.name='Priya Rao'; __installFsMock('uB','priya@x.com','Priya Rao'); Cloud.init()`); await sleep(300);
 const BG = { bento: 'rgb(255, 255, 255)', glass: 'rgb(14, 18, 48)', x: 'rgb(0, 0, 0)', micro: 'rgb(14, 16, 21)' };

@@ -478,6 +478,7 @@ function vMore() {
   const t = [['#/batch', 'users', 'Batch'], ['#/journal', 'news', 'Journal'], ['#/logbook', 'book', 'Logbook'], ['#/thesis', 'grad', 'Thesis'], ['#/inv', 'flask', 'Reports'], ['#/cal', 'calendar', 'Follow-ups'], ['#/analytics', 'chart', 'Analytics'], ['#/formulary', 'pill', 'Formulary'], ['#/checklists', 'check', 'OT lists'], ['#/settings', 'settings', 'Settings']];
   if (amAdmin()) t.unshift(['#/admin', 'shield', 'Admin']);
   if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
+  if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
   const ph = [...D.photos].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   main().innerHTML = `${inviteCardHTML()}<section class="prof">
     <div class="phead"><div class="pbig hot">${esc(initials(s.name || 'PG'))}</div>

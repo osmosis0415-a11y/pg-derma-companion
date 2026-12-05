@@ -22,8 +22,9 @@ const MOCK = email => `(()=>{ const st = window.__fs = window.__fs || new Map();
  const auth=window.__auth=window.__auth||{currentUser:null};
  Cloud.init=function(){this.f=f;this.auth=auth;this.db={};this.user=auth.currentUser;this.ready=Promise.resolve();return this.ready}; })()`;
 // ---------- Resident (non-admin) ----------
-const R = await mk(9333);
-await R.send('Page.navigate',{url:'http://localhost:8765/'}); await sleep(2500);
+const APP_URL = process.env.APP_URL || 'http://localhost:8765/';  // env lets parallel runs use their own ports
+const R = await mk(+(process.env.CDP_PORT || 9333));
+await R.send('Page.navigate',{url:APP_URL}); await sleep(2500);
 chk('gate blocks app before sign-in (no PIN screen)', await R.ev(`!document.getElementById('pin') && $('#app').hidden`));
 await R.ev(MOCK('resident@gmail.com')); await R.ev(`Gate.screen()`); await sleep(400);
 chk('welcome: Create account + Log in, no password fields', await R.ev(`!!$('#gup') && !!$('#gin') && !document.querySelector('input[type=email],input[type=password]')`));
@@ -71,8 +72,8 @@ await R.ev(MOCK('resident@gmail.com')); await R.ev(`Cloud.init(); Cloud.user=__a
 await R.ev(`Gate.recheck()`); await sleep(1200);
 chk('revoked user locked out', (await R.ev(`$('#lock').textContent`)).includes('removed by the admin') && await R.ev(`!D && IDB.get('meta','gate').then(g=>!g)`));
 // ---------- Admin ----------
-const Ad = await mk(9334);
-await Ad.send('Page.navigate',{url:'http://localhost:8765/'}); await sleep(2500);
+const Ad = await mk(+(process.env.CDP_PORT2 || 9334));
+await Ad.send('Page.navigate',{url:APP_URL}); await sleep(2500);
 await Ad.ev(MOCK('sriramdeverashetty@gmail.com'));
 await Ad.ev(`__fs.set('approvals/U-a',{email:'a@gmail.com',name:'Batchmate A',status:'pending',requestedAt:{seconds:1763500000}}); __fs.set('approvals/U-b',{email:'b@gmail.com',name:'Batchmate B',status:'approved',requestedAt:{seconds:1763400000}})`);
 await Ad.ev(`Gate.screen()`); await sleep(300); await Ad.ev(`$('#gin').click()`); await sleep(1200);
