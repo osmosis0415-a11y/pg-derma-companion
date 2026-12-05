@@ -8,7 +8,7 @@ let fails = 0; const chk = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n);
 const list = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json();
 const ws = new WebSocket(list.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pend = new Map(), errs = []; // Map, not an object: CDP reply ids never become property names
-ws.onmessage = m => { const d = JSON.parse(m.data); const cb = d.id && pend.get(d.id); if (cb) { pend.delete(d.id); cb(d); }
+ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { const cb = pend.get(d.id); pend.delete(d.id); cb(d); }
   if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
   if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console: ' + d.params.args.map(a => a.value ?? a.description).join(' ')); };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
