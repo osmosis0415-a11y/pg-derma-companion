@@ -2,7 +2,7 @@
    Loads the source files in bundle order into one vm context, like web/build.py concatenates them. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = path.join(__dirname, '..', 'src');
-const files = ['data.js', 'scores.js', 'depts/registry.js', 'depts/derma.js'];
+const files = ['data.js', 'scores.js', 'depts/registry.js', 'depts/derma-icd10.js', 'depts/derma.js'];
 const code = 'let D = null;\n' + files.map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
 const ctx = vm.createContext({ console });
 vm.runInContext(code, ctx, { filename: 'depts-bundle.js' });
@@ -21,7 +21,21 @@ ok('derma degree MD', derma.degree === 'MD');
 const dxTotal = g('Object.values(DX).reduce((a, l) => a + l.length, 0)');
 ok('diagnoses count equals DX total', derma.diagnoses.length === dxTotal, derma.diagnoses.length + ' vs ' + dxTotal);
 ok('every diagnosis has a DX_CAT category', derma.diagnoses.every(d => g('DX_CAT')[d.cat] && g('DX')[d.cat].includes(d.name)));
-ok('icd10 left undefined', derma.diagnoses.every(d => d.icd10 === undefined));
+/* ICD-10 (WHO 2019, checked against ICD-10-CM FY2027; see docs/review/W0-core.md). No documented nulls at present. */
+const ICD_NULLS = [];
+const icdMap = g('DERMA_ICD10');
+const ICD_RE = /^[A-Z]\d{2}(\.\d{1,4})?$/;
+ok('every DX name has a DERMA_ICD10 entry', derma.diagnoses.every(d => Object.prototype.hasOwnProperty.call(icdMap, d.name)), derma.diagnoses.filter(d => !(d.name in icdMap)).map(d => d.name).join(', '));
+ok('no DERMA_ICD10 keys outside DX', Object.keys(icdMap).every(k => derma.diagnoses.some(d => d.name === k)), Object.keys(icdMap).filter(k => !derma.diagnoses.some(d => d.name === k)).join(', '));
+ok('every diagnosis has a valid icd10 string', derma.diagnoses.every(d => ICD_NULLS.includes(d.name) || (typeof d.icd10 === 'string' && ICD_RE.test(d.icd10))), derma.diagnoses.filter(d => !ICD_NULLS.includes(d.name) && !(typeof d.icd10 === 'string' && ICD_RE.test(d.icd10))).map(d => d.name + '=' + d.icd10).join(', '));
+const icd = n => (derma.diagnoses.find(d => d.name === n) || {}).icd10;
+ok('psoriasis L40.0', icd('Psoriasis') === 'L40.0');
+ok('vitiligo L80', icd('Vitiligo') === 'L80');
+ok('scabies B86', icd('Scabies') === 'B86' && icd('Genital scabies') === 'B86');
+ok('pemphigus vulgaris L10.0', icd('Pemphigus vulgaris') === 'L10.0');
+ok('leprosy spectrum A30.x (TT A30.1, LL A30.5, indeterminate A30.0)', icd('Leprosy – TT') === 'A30.1' && icd('Leprosy – LL') === 'A30.5' && icd('Leprosy – Indeterminate') === 'A30.0' && derma.diagnoses.filter(d => /^Leprosy – /.test(d.name)).every(d => /^A30\.\d$/.test(d.icd10)));
+ok('syphilis A5x (primary A51.0, secondary A51.3, latent A53.0)', icd('Syphilis – primary') === 'A51.0' && icd('Syphilis – secondary') === 'A51.3' && icd('Latent syphilis') === 'A53.0');
+ok('melanoma C43.9', icd('Melanoma') === 'C43.9');
 ok('procedures === PROCEDURES', derma.procedures === g('PROCEDURES'));
 ok('formulary === FORMULARY_SEED', derma.formulary === g('FORMULARY_SEED'));
 ok('templates === WA_TEMPLATES', derma.templates === g('WA_TEMPLATES'));

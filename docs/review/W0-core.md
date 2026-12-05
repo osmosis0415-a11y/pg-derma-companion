@@ -94,3 +94,151 @@ The full wording of every item is in `COMPETENCIES.derma`.
 6. **Clause numbers.** Could you check 5.2(vii), the DRP clause, 5.5 and 8.1 against the official PGMER-2023 gazette?
 7. **MD DVL curriculum.** Please confirm the competency list and page numbers against the official NMC PDF. Is anything specific to your university missing, such as lasers, phototherapy, or minimum procedure counts?
 8. **Attendance bands.** Is a warn band from 80 to below 85% useful, or would you prefer a different margin?
+
+## ICD-10 codes for Dermatology diagnoses (for Sriram to check)
+
+File: `web/src/depts/derma-icd10.js`. Each of the 102 diagnosis names in the app has one code.
+
+**Code set.** WHO ICD-10, 2019 edition (icd.who.int/browse10/2019/en). This is what Indian hospitals use. Each code was checked against the **ICD-10-CM FY2027** code set (US version, in effect 1 Oct 2026 to 30 Sep 2027) through a code lookup tool. 100 of 102 codes exist in ICD-10-CM with the same meaning. The other 2 (B23.8, R61.9) are WHO-only and are marked below. Where ICD-10-CM needs more characters than WHO has, the table gives the WHO code and lists the CM code in the next column.
+
+**Not checked against the WHO browser line by line.** The WHO codes are from the ICD-10 2019 tabular list as I know it. Please spot-check a few of them in the WHO browser.
+
+### Dermatology (D)
+
+| Diagnosis | Category | ICD-10 (WHO) | ICD-10-CM if different | Note |
+|---|---|---|---|---|
+| Psoriasis | D | L40.0 | | Psoriasis vulgaris. Pustular L40.1, arthropathic L40.5 (CM L40.5x), unspecified L40.9 |
+| Atopic dermatitis | D | L20.9 | | Unspecified |
+| Seborrheic dermatitis | D | L21.9 | | Unspecified |
+| Allergic contact dermatitis | D | L23.9 | | Cause unspecified |
+| Irritant contact dermatitis | D | L24.9 | | Cause unspecified |
+| Hand eczema | D | L30.9 | | Dermatitis, unspecified. See Open question 1 |
+| Lichen planus | D | L43.9 | | |
+| Lichen planus pigmentosus | D | L43.8 | | Other lichen planus. See Open question 2 |
+| Vitiligo | D | L80 | | |
+| Melasma | D | L81.1 | | Chloasma |
+| Acne vulgaris | D | L70.0 | | |
+| Rosacea | D | L71.9 | | |
+| Alopecia areata | D | L63.9 | | |
+| Androgenetic alopecia | D | L64.9 | | |
+| Telogen effluvium | D | L65.0 | | |
+| Urticaria | D | L50.9 | | |
+| Angioedema | D | T78.3 | T78.3XXA | Angioneurotic oedema. CM needs the 7th character (A = initial encounter). Hereditary angioedema is D84.1 |
+| Dermatophytosis (Tinea) | D | B35.9 | | Unspecified site. Corporis B35.4, cruris B35.6, capitis B35.0 |
+| Pityriasis versicolor | D | B36.0 | | |
+| Cutaneous candidiasis | D | B37.2 | | Skin and nail |
+| Onychomycosis | D | B35.1 | | Tinea unguium |
+| Scabies | D | B86 | | |
+| Pediculosis | D | B85.2 | | Unspecified. Capitis B85.0, corporis B85.1, pubis B85.3 |
+| Impetigo | D | L01.0 | L01.00 | |
+| Furunculosis | D | L02.9 | L02.92 | WHO L02.9 covers abscess, furuncle and carbuncle |
+| Cellulitis | D | L03.9 | L03.90 | |
+| Herpes zoster | D | B02.9 | | Without complications |
+| Herpes labialis | D | B00.1 | | Herpesviral vesicular dermatitis |
+| Viral warts | D | B07 | B07.9 | |
+| Molluscum contagiosum | D | B08.1 | | |
+| Pemphigus vulgaris | D | L10.0 | | |
+| Pemphigus foliaceus | D | L10.2 | | |
+| Bullous pemphigoid | D | L12.0 | | |
+| Dermatitis herpetiformis | D | L13.0 | | |
+| SJS / TEN | D | L51.1 | | SJS. TEN is L51.2, SJS-TEN overlap L51.3 (CM). See Open question 3 |
+| DRESS | D | D72.1 | D72.12 | WHO has no DRESS code. D72.1 is eosinophilia, and CM D72.12 is DRESS. See Open question 4 |
+| Fixed drug eruption | D | L27.1 | | Localised drug eruption. Add a T-code (CM: T36–T50) for the drug |
+| Maculopapular drug rash | D | L27.0 | | Generalised drug eruption |
+| DLE | D | L93.0 | | |
+| SLE | D | M32.9 | | |
+| Morphea | D | L94.0 | | |
+| Systemic sclerosis | D | M34.9 | | |
+| Dermatomyositis | D | M33.1 | M33.10 | Adult (other) dermatomyositis. Juvenile is M33.0 (CM M33.00) |
+| Pityriasis rosea | D | L42 | | |
+| Prurigo nodularis | D | L28.1 | | |
+| Lichen simplex chronicus | D | L28.0 | | |
+| Ichthyosis | D | Q80.9 | | Congenital, unspecified. Ichthyosis vulgaris Q80.0. Acquired ichthyosis L85.0 |
+| Keloid / Hypertrophic scar | D | L91.0 | | WHO and CM both put keloid under L91.0 (CM has no separate keloid code) |
+| Hidradenitis suppurativa | D | L73.2 | | |
+| PMLE | D | L56.4 | | |
+| Seborrheic keratosis | D | L82 | L82.1 | CM: L82.0 inflamed, L82.1 other |
+| Melanocytic nevus | D | D22.9 | | Unspecified site |
+| BCC | D | C44.9 | C44.91 | WHO has no separate code for BCC vs SCC; add morphology M8090/3. See Open question 5 |
+| SCC | D | C44.9 | C44.92 | Morphology M8070/3. See Open question 5 |
+| Melanoma | D | C43.9 | | Unspecified site |
+| Cutaneous TB | D | A18.4 | | |
+| Mycetoma | D | B47.9 | | Eumycetoma B47.0, actinomycetoma B47.1 |
+| Chromoblastomycosis | D | B43.0 | | |
+| Sporotrichosis | D | B42.9 | | Lymphocutaneous B42.1 |
+| Xerosis | D | L85.3 | | |
+| Intertrigo | D | L30.4 | | |
+| Periorbital hyperpigmentation | D | L81.4 | | Other melanin hyperpigmentation. See Open question 6 |
+| Pityriasis alba | D | L30.5 | | |
+| Lichen sclerosus | D | L90.0 | | Vulval lichen sclerosus may instead be coded N90.4 (WHO) |
+
+### Venereology (V)
+
+| Diagnosis | Category | ICD-10 (WHO) | ICD-10-CM if different | Note |
+|---|---|---|---|---|
+| Syphilis – primary | V | A51.0 | | Primary genital |
+| Syphilis – secondary | V | A51.3 | A51.39 | Skin and mucous membranes |
+| Latent syphilis | V | A53.0 | | Not specified as early or late. Early latent is A51.5, late latent A52.8 |
+| Gonorrhoea | V | A54.9 | | Unspecified. Lower genitourinary is A54.0 (CM A54.0x) |
+| Non-gonococcal urethritis | V | N34.1 | | Nonspecific urethritis. Chlamydial is A56.0 (CM A56.01) |
+| Chancroid | V | A57 | | |
+| LGV | V | A55 | | |
+| Donovanosis | V | A58 | | Granuloma inguinale |
+| Genital herpes | V | A60.0 | A60.00 | |
+| Genital warts | V | A63.0 | | |
+| Genital molluscum | V | B08.1 | | Same code as molluscum contagiosum |
+| Candidal balanoposthitis | V | B37.4 | B37.42 | CM B37.42 is candidal balanitis |
+| Vaginal discharge syndrome | V | N89.8 | | Leukorrhoea NOS. See Open question 7 |
+| Genital scabies | V | B86 | | Same code as scabies |
+| HIV-associated dermatosis | V | B23.8 | B20 | **Not in ICD-10-CM.** WHO B23.8 = HIV disease resulting in other specified conditions. CM uses B20 for all HIV disease. See Open question 8 |
+
+### Leprosy (L)
+
+| Diagnosis | Category | ICD-10 (WHO) | ICD-10-CM if different | Note |
+|---|---|---|---|---|
+| Leprosy – TT | L | A30.1 | | |
+| Leprosy – BT | L | A30.2 | | |
+| Leprosy – BB | L | A30.3 | | |
+| Leprosy – BL | L | A30.4 | | |
+| Leprosy – LL | L | A30.5 | | |
+| Leprosy – Pure neuritic | L | A30.8 | | Other forms. See Open question 9 |
+| Leprosy – Indeterminate | L | A30.0 | | |
+| Type 1 lepra reaction | L | A30.9 | | No ICD-10 code for lepra reactions. See Open question 9 |
+| Type 2 lepra reaction (ENL) | L | A30.9 | | Same as above |
+| Lucio phenomenon | L | A30.5 | | Occurs in diffuse LL |
+| Trophic ulcer | L | L98.4 | L98.499 | Chronic skin ulcer NEC. CM needs site and severity. Add B92 (sequelae of leprosy) if the disease is inactive |
+| Post-MDT relapse | L | A30.9 | | Active leprosy. Re-code to the A30.x type once it is classified |
+
+### Aesthetics (A)
+
+| Diagnosis | Category | ICD-10 (WHO) | ICD-10-CM if different | Note |
+|---|---|---|---|---|
+| Acne scars | A | L90.5 | | Scar conditions of skin |
+| Post-inflammatory hyperpigmentation | A | L81.0 | | |
+| Photoaging | A | L57.8 | | Other changes due to chronic UV exposure |
+| Hair loss consult | A | L65.9 | | Nonscarring hair loss, unspecified. Re-code once the type of hair loss is known |
+| Laser hair reduction | A | Z41.1 | | This is a procedure, not a diagnosis. Z41.1 covers cosmetic procedures (CM: "Encounter for cosmetic surgery"). If it is for hirsutism, use L68.0 |
+| Chemical peel | A | Z41.1 | | Procedure. Use the underlying diagnosis (melasma, acne scars, etc.) when there is one |
+| Tattoo removal | A | Z41.1 | | Procedure |
+| Skin tag / DPN removal | A | L91.8 | | Skin tag (acrochordon) is L91.8. DPN is indexed to L82 (seborrheic keratosis) |
+| Hyperhidrosis | A | R61.9 | R61 or L74.51x | **Not in ICD-10-CM.** WHO: R61.0 localised, R61.1 generalised, R61.9 unspecified. CM: R61 is generalised, L74.510–L74.519 primary focal. See Open question 10 |
+| Striae | A | L90.6 | | Striae atrophicae |
+| Dark circles | A | L81.4 | | Same code as periorbital hyperpigmentation |
+
+No diagnosis is left without a code (no nulls). The aesthetic procedures (laser hair reduction, chemical peel, tattoo removal) are coded Z41.1, not left blank.
+
+### Sources
+- WHO. International Statistical Classification of Diseases and Related Health Problems, 10th Revision, 2019 edition. icd.who.int/browse10/2019/en
+- CMS/NCHS. ICD-10-CM FY2027 code set (1 Oct 2026 – 30 Sep 2027). Used to check every code; 100 of 102 found.
+
+### Open questions (ICD-10)
+1. **Hand eczema**: is L30.9 (dermatitis, unspecified) acceptable? The cause-specific code (L23.x allergic, L24.x irritant, L20.8 atopic, L30.1 dyshidrosis) is more precise once the cause is known.
+2. **Lichen planus pigmentosus**: L43.8 (other lichen planus) or L81.x (pigmentation)? Your hospital MRD may prefer one.
+3. **SJS / TEN** is one entry in the app, but ICD-10 has SJS L51.1 and TEN L51.2 (CM also has overlap L51.3). Should the app split this into two or three diagnoses?
+4. **DRESS**: WHO ICD-10 2019 has no DRESS code. I used D72.1 (eosinophilia), which matches the CM parent of D72.12 (DRESS). The other option is L27.0 (generalised drug eruption). Which does your MRD use?
+5. **BCC / SCC**: both are C44.9 in WHO ICD-10. CM tells them apart (C44.91 / C44.92). Should the app store the morphology code (M8090/3, M8070/3) or the CM code as well?
+6. **Periorbital hyperpigmentation / Dark circles**: L81.4 (other melanin hyperpigmentation) or L81.9 (pigmentation disorder, unspecified)?
+7. **Vaginal discharge syndrome** is a syndromic (NACO) label with no ICD-10 code. I used N89.8 (leukorrhoea NOS). Should it be N76.0 (acute vaginitis) or the cause-specific code (B37.3, A59.0, N76.0 for bacterial vaginosis)?
+8. **HIV-associated dermatosis**: WHO B23.8 is not in ICD-10-CM, so this code could not be checked with the tool. Some hospitals code the dermatosis itself plus B24 (unspecified HIV disease). Please confirm.
+9. **Lepra reactions and pure neuritic leprosy**: ICD-10 has no codes for type 1 reaction, ENL, or pure neuritic leprosy. I used A30.9 for reactions and A30.8 for pure neuritic. Alternatively, a reaction can take the code of the underlying type (e.g. ENL in LL as A30.5). Which do you prefer?
+10. **Hyperhidrosis**: R61.9 is WHO-only and not in ICD-10-CM, so it could not be checked with the tool. If most of your patients have primary focal hyperhidrosis, WHO R61.0 (localised) may fit better.

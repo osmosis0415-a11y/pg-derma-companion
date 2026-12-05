@@ -43,8 +43,15 @@ function mergeDB(base, local, remote) {
   for (const k of SYNC_COLLS) out[k] = merge3Arr(base && base[k], local[k], remote[k]);
   for (const k of SYNC_OBJS) out[k] = merge3Obj(base && base[k], local[k], remote[k]);
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
+  if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
+}
+/* D.nmc (NMC core, beta): arrays of {id} merge per record, objects per key, so edits on two devices both survive. */
+function mergeNmc(b, l, r) {
+  if (!l) return r; if (!r) return l; b = b || {}; const o = {};
+  for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) o[k] = Array.isArray(l[k]) || Array.isArray(r[k]) ? merge3Arr(b[k], l[k] || [], r[k] || []) : (l[k] && typeof l[k] === 'object') || (r[k] && typeof r[k] === 'object') ? merge3Obj(b[k], l[k], r[k]) : merge3Val(b[k], l[k], r[k]);
+  return o;
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };
 async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }

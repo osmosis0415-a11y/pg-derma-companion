@@ -8,8 +8,7 @@ registerDept({
   kind: 'clinical',
   regulator: 'NMC',
   degree: 'MD',
-  /* icd10 left undefined on purpose: clinical-content fills codes later */
-  diagnoses: Object.keys(DX).flatMap(cat => DX[cat].map(name => ({ name, cat }))),
+  diagnoses: Object.keys(DX).flatMap(cat => DX[cat].map(name => ({ name, cat, icd10: (typeof DERMA_ICD10 !== 'undefined' && DERMA_ICD10[name]) || undefined }))),
   dxCategories: DX_CAT,
   investigations: INV_TYPES.map(name => ({ name, days: INV_DAYS[name] })),
   formulary: FORMULARY_SEED,
