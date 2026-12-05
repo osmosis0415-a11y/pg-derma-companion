@@ -175,43 +175,60 @@ function tTestPaired(x, y) {
 
 /* ---------- Mann-Whitney U ---------- */
 /* Exact null distribution (no ties): count of arrangements with U = u, by recursion on (m, n). */
-function mwuExactCdf(u, m, n) {
-  /* f[i][j][k] style via 1-D DP over m with memo on (m,n) — sizes are small (exact only used for m,n <= 25 without ties). */
-  const memo = new Map();
-  function cnt(k, m, n) {
-    if (k < 0) return 0; if (m === 0 || n === 0) return k === 0 ? 1 : 0; if (k > m * n) return 0;
-    const key = k + ',' + m + ',' + n; if (memo.has(key)) return memo.get(key);
-    const v = cnt(k - n, m - 1, n) + cnt(k, m, n - 1); memo.set(key, v); return v;
+/* Exact null distribution of U (no ties): coefficients of the Gaussian binomial [m+n choose m]_q. */
+function mwuCounts(m, n) {
+  if (m > n) { const t = m; m = n; n = t; }
+  const c = new Float64Array(m * n + m + 1); c[0] = 1; let deg = 0;
+  for (let i = 1; i <= m; i++) {
+    const a = n + i, top = deg + a;
+    for (let k = top; k >= a; k--) c[k] -= c[k - a];   /* multiply by (1 − q^(n+i)) */
+    for (let k = i; k <= top; k++) c[k] += c[k - i];   /* divide by (1 − q^i): Q[k] = P[k] + Q[k − i] */
+    deg = top - i;
   }
-  let total = 0, below = 0; const max = m * n;
-  for (let k = 0; k <= max; k++) { const c = cnt(k, m, n); total += c; if (k <= u) below += c; }
-  return below / total;
+  return c.subarray(0, m * n + 1);
 }
+/* Method rule = SciPy mannwhitneyu(method='auto'): exact when there are no ties and at least one group has ≤ 8 values. */
+const mwuAuto = (n1, n2, ties) => (n1 > 8 && n2 > 8) || ties ? 'asymptotic' : 'exact';
 function mannWhitney(x, y, opts) {
   opts = opts || {}; const a = clean(x), b = clean(y), n1 = a.length, n2 = b.length;
   need(n1 >= 1 && n2 >= 1, 'each group needs at least 1 value');
   const { ranks, ties } = rank(a.concat(b)), R1 = sum(ranks.slice(0, n1)), U1 = R1 - n1 * (n1 + 1) / 2, U2 = n1 * n2 - U1, N = n1 + n2;
   const mu = n1 * n2 / 2, sigma = Math.sqrt(n1 * n2 / 12 * ((N + 1) - tieSum(ties) / (N * (N - 1))));
   const warnings = [];
-  const exactOk = !ties.length && n1 <= 25 && n2 <= 25;
-  let method = opts.method || 'asymptotic', p, z = null;
-  if (method === 'exact' && !exactOk) { warnings.push('Exact p not available (ties, or a group larger than 25); normal approximation used.'); method = 'asymptotic'; }
+  let method = opts.method || 'auto', p, z = null;
+  if (method === 'auto') method = mwuAuto(n1, n2, ties.length > 0);
+  if (method === 'exact' && (ties.length || n1 * n2 > 250000)) { warnings.push('Exact p not available (' + (ties.length ? 'tied values' : 'groups too large') + '); normal approximation used.'); method = 'asymptotic'; }
   if (method === 'exact') {
-    const U = Math.max(U1, U2); p = Math.min(1, 2 * (1 - mwuExactCdf(U - 1, n1, n2)));
+    const c = mwuCounts(n1, n2), U = Math.max(U1, U2); let tot = 0, ge = 0;
+    for (let k = 0; k < c.length; k++) { tot += c[k]; if (k >= U - 1e-9) ge += c[k]; }
+    p = Math.min(1, 2 * ge / tot);
   } else {
     need(sigma > 0, 'all values are identical');
     const U = Math.max(U1, U2), cc = opts.continuity ? 0.5 : 0;
     z = (U - mu - cc) / sigma; p = Math.min(1, 2 * normSf(z));
-    if (n1 < 10 || n2 < 10) warnings.push('Small groups: the normal approximation is rough; prefer the exact p (no ties).');
+    if (n1 < 10 || n2 < 10) warnings.push('Small groups with tied values: the normal approximation is rough.');
   }
-  return result({ test: 'Mann-Whitney U test' + (method === 'exact' ? ' (exact)' : ' (normal approximation' + (ties.length ? ', tie-corrected' : '') + (opts.continuity ? ', continuity-corrected' : '') + ')'),
-    statName: 'U', statistic: U1, U1, U2, z, p, n1, n2, method, warnings,
+  const methodLabel = method === 'exact' ? 'exact' : 'normal approximation' + (ties.length ? ', tie-corrected' : '') + (opts.continuity ? ', continuity-corrected' : '');
+  return result({ test: 'Mann-Whitney U test (' + methodLabel + ')', statName: 'U', statistic: U1, U1, U2, z, p, n1, n2, method, methodLabel, warnings,
     medians: [describe(a).median, describe(b).median],
-    formula: 'U1 = R1 − n1(n1+1)/2; z = (U − n1n2/2' + (opts.continuity ? ' − 0.5' : '') + ') / √[(n1n2/12)((N+1) − Σ(t³−t)/(N(N−1)))]',
+    formula: method === 'exact' ? 'U1 = R1 − n1(n1+1)/2; exact two-sided p = 2 × P(U ≥ max(U1, U2)) from the permutation distribution of U (no ties)'
+      : 'U1 = R1 − n1(n1+1)/2; z = (U − n1n2/2' + (opts.continuity ? ' − 0.5' : '') + ') / √[(n1n2/12)((N+1) − Σ(t³−t)/(N(N−1)))]',
     source: SRC.siegel + ' ' + SRC.altman + ' Ch. 9.' });
 }
 
-/* ---------- Wilcoxon signed-rank (normal approximation) ---------- */
+/* ---------- Wilcoxon signed-rank ---------- */
+/* Two-sided p from the full sign-flip distribution of W+ over the given ranks (exact; handles tied ranks). */
+function wilcoxonEnumP(rk, wplus) {
+  const n = rk.length, scale = 2;  /* ranks are multiples of 0.5 */
+  const R = rk.map(r => Math.round(r * scale)), max = R.reduce((a, b) => a + b, 0), c = new Float64Array(max + 1); c[0] = 1;
+  let hi = 0; R.forEach(r => { for (let k = hi; k >= 0; k--) if (c[k]) c[k + r] += c[k]; hi += r; });
+  const w = Math.round(wplus * scale), tot = Math.pow(2, n); let le = 0, ge = 0;
+  for (let k = 0; k <= max; k++) { if (k <= w) le += c[k]; if (k >= w) ge += c[k]; }
+  return Math.min(1, 2 * Math.min(le, ge) / tot);
+}
+/* Method rule = SciPy wilcoxon(method='auto'): exact when n ≤ 50 with no ties and no zero differences;
+   with ties (no zeros) and n ≤ 13 the full sign-flip distribution is enumerated (SciPy uses an exhaustive permutation test);
+   otherwise the normal approximation. */
 function wilcoxon(x, y, opts) {
   opts = opts || {}; const zero = opts.zeroMethod || 'wilcox';
   need(x.length === y.length, 'paired test needs two columns of equal length');
@@ -224,16 +241,23 @@ function wilcoxon(x, y, opts) {
   let mu = n * (n + 1) / 4, v2 = n * (n + 1) * (2 * n + 1) / 24;
   const n0 = zero === 'pratt' ? zeros : 0;
   if (n0) { mu -= n0 * (n0 + 1) / 4; v2 -= n0 * (n0 + 1) * (2 * n0 + 1) / 24; }
-  /* tie correction over the ranks of non-zero differences */
   const nzRanks = ranks.filter((_, i) => d[i] !== 0), cnt = new Map(); nzRanks.forEach(r => cnt.set(r, (cnt.get(r) || 0) + 1));
   const ties = [...cnt.values()].filter(t => t > 1);
   v2 -= tieSum(ties) / 48;
-  const T = Math.min(Wp, Wm), cc = opts.continuity ? 0.5 * Math.sign(T - mu) : 0, z = (T - mu - cc) / Math.sqrt(v2);
-  const warnings = []; if (n < 20) warnings.push('Fewer than 20 non-zero differences: the normal approximation is rough.');
+  let method = opts.method || 'auto';
+  if (method === 'auto') method = nAll > 50 ? 'asymptotic' : (!ties.length && !zeros) ? 'exact' : (!zeros && nAll <= 13) ? 'enumerated' : 'asymptotic';
+  if ((method === 'exact' || method === 'enumerated') && (zeros || n > 25 && ties.length)) method = 'asymptotic';
+  const T = Math.min(Wp, Wm), warnings = []; let p, z = null;
+  if (method === 'exact' || method === 'enumerated') { p = wilcoxonEnumP(nzRanks, Wp); if (ties.length) method = 'enumerated'; }
+  else {
+    const cc = opts.continuity ? 0.5 * Math.sign(T - mu) : 0; z = (T - mu - cc) / Math.sqrt(v2); p = Math.min(1, 2 * normSf(Math.abs(z)));
+    if (n < 20) warnings.push('Fewer than 20 non-zero differences with ties or zeros: the normal approximation is rough.');
+  }
   if (zeros) warnings.push(`${zeros} zero difference(s) ${zero === 'wilcox' ? 'dropped (Wilcoxon method)' : 'kept and ranked (Pratt method)'}.`);
-  return result({ test: 'Wilcoxon signed-rank test (normal approximation' + (ties.length ? ', tie-corrected' : '') + (opts.continuity ? ', continuity-corrected' : '') + ')',
-    statName: 'W', statistic: T, Wplus: Wp, Wminus: Wm, z, p: Math.min(1, 2 * normSf(Math.abs(z))), n, nPairs: nAll, zeros, warnings,
-    formula: 'W = smaller of W+ and W−; z = (W − n(n+1)/4) / √[n(n+1)(2n+1)/24 − Σ(t³−t)/48]', source: SRC.siegel + ' ' + SRC.altman + ' Ch. 9.' });
+  const methodLabel = method === 'exact' ? 'exact' : method === 'enumerated' ? 'exact, all sign permutations (tied ranks)' : 'normal approximation' + (ties.length ? ', tie-corrected' : '') + (opts.continuity ? ', continuity-corrected' : '');
+  return result({ test: 'Wilcoxon signed-rank test (' + methodLabel + ')', statName: 'W', statistic: T, Wplus: Wp, Wminus: Wm, z, p, n, nPairs: nAll, zeros, method, methodLabel, warnings,
+    formula: method === 'asymptotic' ? 'W = smaller of W+ and W−; z = (W − n(n+1)/4) / √[n(n+1)(2n+1)/24 − Σ(t³−t)/48]' : 'W = smaller of W+ and W−; exact two-sided p = 2 × min(P(W+ ≤ w), P(W+ ≥ w)) over all 2ⁿ sign assignments of the ranks',
+    source: SRC.siegel + ' ' + SRC.altman + ' Ch. 9.' });
 }
 
 /* ---------- One-way ANOVA ---------- */
@@ -278,12 +302,19 @@ function spearman(x, y) {
 }
 
 /* ---------- Formatting + plain-sentence results draft ---------- */
-function fmtP(p) { if (p == null || !isFinite(p)) return 'p = n/a'; if (p < 0.001) return 'p < 0.001'; return 'p = ' + p.toFixed(3); }
+/* p to 3 decimals; if rounding would put p on the other side of alpha (e.g. 0.0495 → "0.050"), add significant digits. */
+function fmtP(p, alpha) {
+  if (p == null || !isFinite(p)) return 'p = n/a'; if (p < 0.001) return 'p < 0.001';
+  const a = alpha || 0.05; let t = p.toFixed(3);
+  for (let sd = 3; sd <= 8 && (Number(t) < a) !== (p < a); sd++) t = String(Number(p.toPrecision(sd)));
+  if ((Number(t) < a) !== (p < a)) t = String(p);
+  return 'p = ' + t;
+}
 const f1 = x => (x == null || !isFinite(x)) ? 'n/a' : (Math.round(x * 10) / 10).toFixed(1);
 const f2 = x => (x == null || !isFinite(x)) ? 'n/a' : (Math.round(x * 100) / 100).toFixed(2);
 const pct = (k, n) => n ? f1(k / n * 100) + '%' : 'n/a';
 function dfText(r) { if (r.df == null) return ''; if (Array.isArray(r.df)) return '(' + r.df.join(', ') + ')'; return '(' + (Number.isInteger(r.df) ? r.df : f2(r.df)) + ')'; }
-function statLine(r) { return `${r.statName}${dfText(r)} = ${r.statName === 'OR' && !isFinite(r.statistic) ? '∞' : f2(r.statistic)}, ${fmtP(r.p)}`; }
+function statLine(r, a) { return `${r.statName}${dfText(r)} = ${r.statName === 'OR' && !isFinite(r.statistic) ? '∞' : f2(r.statistic)}, ${fmtP(r.p, a)}`; }
 function sigText(p, alpha) { return p < alpha ? `statistically significant at α = ${alpha}` : `not statistically significant at α = ${alpha}`; }
 /* spec: {kind, alpha, label, unit, groupLabels:[], outcomeLevel, result, desc, freq}. Returns {label, sentences:[]}. Numbers only. */
 function draftResults(spec) {
@@ -294,19 +325,19 @@ function draftResults(spec) {
     case 'chi': case 'fisher': {
       const t = r.observed, lvl = spec.outcomeLevel || 'the outcome';
       const rowsTxt = t.map((row, i) => `${G[i] || 'group ' + (i + 1)} (${row[0]}/${sum(row)}, ${pct(row[0], sum(row))})`);
-      S.push(`The proportion with ${lvl} was ${rowsTxt.join(' and ')}; ${r.test.replace(/ \(two-sided\)/, '')}${r.statName === 'χ²' ? ': ' + statLine(r) : ': ' + fmtP(r.p)}.`);
+      S.push(`The proportion with ${lvl} was ${rowsTxt.join(' and ')}; ${r.test.replace(/ \(two-sided\)/, '')}${r.statName === 'χ²' ? ': ' + statLine(r, a) : ': ' + fmtP(r.p, a)}.`);
       S.push(`The difference was ${sigText(r.p, a)}.`); break;
     }
     case 'ttest': case 'welch': {
-      const g = r.groups; S.push(`Mean ${L} was ${f1(g[0].mean)} ± ${f1(g[0].sd)}${u} in ${G[0]} (n = ${g[0].n}) and ${f1(g[1].mean)} ± ${f1(g[1].sd)}${u} in ${G[1]} (n = ${g[1].n}); ${r.test}: ${statLine(r)}.`);
+      const g = r.groups; S.push(`Mean ${L} was ${f1(g[0].mean)} ± ${f1(g[0].sd)}${u} in ${G[0]} (n = ${g[0].n}) and ${f1(g[1].mean)} ± ${f1(g[1].sd)}${u} in ${G[1]} (n = ${g[1].n}); ${r.test}: ${statLine(r, a)}.`);
       S.push(`The difference was ${sigText(r.p, a)}.`); break;
     }
-    case 'paired': S.push(`The mean paired difference in ${L} was ${f1(r.meanDiff)} ± ${f1(r.sdDiff)}${u} (n = ${r.n} pairs); paired t-test: ${statLine(r)}. The change was ${sigText(r.p, a)}.`); break;
-    case 'mwu': S.push(`Median ${L} was ${f1(r.medians[0])}${u} in ${G[0]} (n = ${r.n1}) and ${f1(r.medians[1])}${u} in ${G[1]} (n = ${r.n2}); Mann-Whitney U = ${f1(r.statistic)}, ${fmtP(r.p)}. The difference was ${sigText(r.p, a)}.`); break;
-    case 'wilcoxon': S.push(`Wilcoxon signed-rank test for ${L} (n = ${r.n} non-zero pairs): W = ${f1(r.statistic)}, z = ${f2(r.z)}, ${fmtP(r.p)}. The change was ${sigText(r.p, a)}.`); break;
-    case 'anova': S.push(`Mean ${L} was ` + r.groups.map((g, i) => `${f1(g.mean)} ± ${f1(g.sd)}${u} in ${G[i] || 'group ' + (i + 1)} (n = ${g.n})`).join(', ') + `; one-way ANOVA: ${statLine(r)}. The difference across groups was ${sigText(r.p, a)}.`); break;
-    case 'kruskal': S.push(`Median ${L} was ` + r.medians.map((m, i) => `${f1(m)}${u} in ${G[i] || 'group ' + (i + 1)}`).join(', ') + `; Kruskal-Wallis ${statLine(r)}. The difference across groups was ${sigText(r.p, a)}.`); break;
-    case 'pearson': case 'spearman': S.push(`${r.test} between ${L} and ${spec.label2 || 'the second variable'} (n = ${r.n}): ${r.statName} = ${f2(r.statistic)}, ${fmtP(r.p)}; ${sigText(r.p, a)}.`); break;
+    case 'paired': S.push(`The mean paired difference in ${L} was ${f1(r.meanDiff)} ± ${f1(r.sdDiff)}${u} (n = ${r.n} pairs); paired t-test: ${statLine(r, a)}. The change was ${sigText(r.p, a)}.`); break;
+    case 'mwu': S.push(`Median ${L} was ${f1(r.medians[0])}${u} in ${G[0]} (n = ${r.n1}) and ${f1(r.medians[1])}${u} in ${G[1]} (n = ${r.n2}); Mann-Whitney U = ${f1(r.statistic)} (${r.methodLabel || 'normal approximation'}), ${fmtP(r.p, a)}. The difference was ${sigText(r.p, a)}.`); break;
+    case 'wilcoxon': S.push(`Wilcoxon signed-rank test for ${L} (n = ${r.n} non-zero pairs): W = ${f1(r.statistic)}${r.z == null ? '' : ', z = ' + f2(r.z)} (${r.methodLabel || 'normal approximation'}), ${fmtP(r.p, a)}. The change was ${sigText(r.p, a)}.`); break;
+    case 'anova': S.push(`Mean ${L} was ` + r.groups.map((g, i) => `${f1(g.mean)} ± ${f1(g.sd)}${u} in ${G[i] || 'group ' + (i + 1)} (n = ${g.n})`).join(', ') + `; one-way ANOVA: ${statLine(r, a)}. The difference across groups was ${sigText(r.p, a)}.`); break;
+    case 'kruskal': S.push(`Median ${L} was ` + r.medians.map((m, i) => `${f1(m)}${u} in ${G[i] || 'group ' + (i + 1)}`).join(', ') + `; Kruskal-Wallis ${statLine(r, a)}. The difference across groups was ${sigText(r.p, a)}.`); break;
+    case 'pearson': case 'spearman': S.push(`${r.test} between ${L} and ${spec.label2 || 'the second variable'} (n = ${r.n}): ${r.statName} = ${f2(r.statistic)}, ${fmtP(r.p, a)}; ${sigText(r.p, a)}.`); break;
     default: throw new RangeError('unknown analysis kind ' + spec.kind);
   }
   return { label: 'Draft — edit in your own words', sentences: S, text: S.join(' ') };

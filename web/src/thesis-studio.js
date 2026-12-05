@@ -399,7 +399,7 @@ const CONSENT_ELEMENTS = [
   { id: 'confidentiality', label: 'Extent and limits of confidentiality', source: REG.icmrBox51 },
   { id: 'payment', label: 'Payment / reimbursement of expenses, if any', source: REG.icmrBox51 },
   { id: 'compensation', label: 'Free treatment and compensation for research-related injury', source: REG.icmrBox51 + ' Also ' + REG.ndct + ' (compensation provisions, Chapter VI — verify rule numbers).' },
-  { id: 'withdrawal', label: 'Voluntary participation; right to withdraw without penalty or loss of benefits', source: REG.icmrBox51 },
+  { id: 'withdrawal', label: 'Voluntary participation; right to withdraw without penalty or loss of benefits; how to withdraw; what happens to data already collected (deleted or kept de-identified)', source: REG.icmrBox51 },
   { id: 'contacts', label: 'Investigator contact and IEC Chairperson/Member Secretary contact', source: REG.icmrBox51 },
   { id: 'alternatives', label: 'Alternative treatments available (if applicable)', source: REG.icmrBox51 + ' (additional elements)' },
   { id: 'photos', label: 'Use of photographs/data, storage period, publication plan (if applicable)', source: REG.icmrBox51 + ' (additional elements)' }
@@ -415,12 +415,12 @@ const CONSENT_TEMPLATES = {
       { el: 'risks', text: 'Possible risks or discomforts: {{risks}}.' },
       { el: 'benefits', text: 'Possible benefits: {{benefits}}.' },
       { el: 'alternatives', text: 'Other treatments available to you: {{alternatives}}.' },
-      { el: 'confidentiality', text: 'Your records will be identified by a code number. Your name will not appear in any report or publication. Your records may be seen by the investigators, the Ethics Committee and regulatory authorities. {{confidentialityLimits}}' },
+      { el: 'confidentiality', text: 'Your records will be identified by a code number. Your name will not appear in any report or publication. Your records may be seen by the investigators, the Ethics Committee and regulatory authorities. Study data are stored in encrypted form on the investigator\'s own device (and its encrypted backup); only the study team can open them. {{confidentialityLimits}}' },
       { el: 'photos', text: 'Photographs: {{photoUse}}. Photographs that could identify you will not be published without your separate written permission. Data will be kept for {{storagePeriod}}.' },
       { el: 'payment', text: 'Costs and payment: {{payment}}.' },
       { el: 'compensation', text: 'If you are harmed because of this study, free treatment will be given and compensation will be provided as per {{compensationPolicy}}.' },
-      { el: 'withdrawal', text: 'Taking part is voluntary. You may refuse, or withdraw at any time without giving a reason. Your usual treatment and benefits will not be affected.' },
-      { el: 'contacts', text: 'Questions about the study: {{investigatorName}}, {{investigatorPhone}}. Guide: {{guideName}}, Department of {{department}}, {{institution}}. Questions about your rights: Member Secretary, Institutional Ethics Committee, {{iecContact}}.' }
+      { el: 'withdrawal', text: 'Taking part is voluntary. You may refuse, or withdraw at any time without giving a reason. Your usual treatment and benefits will not be affected. To withdraw, tell the investigator in person or by phone ({{investigatorPhone}}). If you withdraw, the data already collected about you will be {{dataOnWithdrawal}}.' },
+      { el: 'contacts', text: 'Questions about the study: {{investigatorName}}, {{investigatorPhone}}. Guide: {{guideName}}, Department of {{department}}, {{institution}}. Questions about your rights: Member Secretary, Institutional Ethics Committee, {{iecContact}}. Complaints or grievances about this study: {{grievanceContact}}.' }
     ],
     icf: [
       'I confirm that I have read, or had read to me, the participant information sheet (version {{pisVersion}}, dated {{pisDate}}) for the study "{{studyTitle}}", and I have had the opportunity to ask questions.',
@@ -438,12 +438,12 @@ const CONSENT_TEMPLATES = {
       { el: 'risks', text: 'సంభవించగల ప్రమాదాలు లేదా అసౌకర్యాలు: {{risks}}.' },
       { el: 'benefits', text: 'సంభవించగల ప్రయోజనాలు: {{benefits}}.' },
       { el: 'alternatives', text: 'మీకు అందుబాటులో ఉన్న ఇతర చికిత్సలు: {{alternatives}}.' },
-      { el: 'confidentiality', text: 'మీ రికార్డులు ఒక కోడ్ నంబర్‌తో గుర్తించబడతాయి. ఏ నివేదికలోనూ, ప్రచురణలోనూ మీ పేరు ఉండదు. పరిశోధకులు, నైతిక కమిటీ మరియు నియంత్రణ అధికారులు మీ రికార్డులను చూడవచ్చు. {{confidentialityLimits}}' },
+      { el: 'confidentiality', text: 'మీ రికార్డులు ఒక కోడ్ నంబర్‌తో గుర్తించబడతాయి. ఏ నివేదికలోనూ, ప్రచురణలోనూ మీ పేరు ఉండదు. పరిశోధకులు, నైతిక కమిటీ మరియు నియంత్రణ అధికారులు మీ రికార్డులను చూడవచ్చు. అధ్యయన సమాచారం పరిశోధకుని స్వంత పరికరంలో (మరియు దాని ఎన్‌క్రిప్ట్ చేసిన బ్యాకప్‌లో) ఎన్‌క్రిప్ట్ చేసిన రూపంలో భద్రపరచబడుతుంది; అధ్యయన బృందం మాత్రమే దానిని తెరవగలదు. {{confidentialityLimits}}' },
       { el: 'photos', text: 'ఫోటోలు: {{photoUse}}. మిమ్మల్ని గుర్తించగల ఫోటోలు మీ ప్రత్యేక వ్రాతపూర్వక అనుమతి లేకుండా ప్రచురించబడవు. సమాచారం {{storagePeriod}} పాటు భద్రపరచబడుతుంది.' },
       { el: 'payment', text: 'ఖర్చులు మరియు చెల్లింపు: {{payment}}.' },
       { el: 'compensation', text: 'ఈ అధ్యయనం వల్ల మీకు హాని జరిగితే, ఉచిత చికిత్స అందించబడుతుంది మరియు {{compensationPolicy}} ప్రకారం పరిహారం ఇవ్వబడుతుంది.' },
-      { el: 'withdrawal', text: 'పాల్గొనడం పూర్తిగా మీ ఇష్టం. మీరు నిరాకరించవచ్చు, లేదా ఏ సమయంలోనైనా కారణం చెప్పకుండా వైదొలగవచ్చు. మీ సాధారణ చికిత్స మరియు ప్రయోజనాలు ప్రభావితం కావు.' },
-      { el: 'contacts', text: 'అధ్యయనం గురించి ప్రశ్నలకు: {{investigatorName}}, {{investigatorPhone}}. గైడ్: {{guideName}}, {{department}} విభాగం, {{institution}}. మీ హక్కుల గురించి ప్రశ్నలకు: మెంబర్ సెక్రటరీ, సంస్థాగత నైతిక కమిటీ, {{iecContact}}.' }
+      { el: 'withdrawal', text: 'పాల్గొనడం పూర్తిగా మీ ఇష్టం. మీరు నిరాకరించవచ్చు, లేదా ఏ సమయంలోనైనా కారణం చెప్పకుండా వైదొలగవచ్చు. మీ సాధారణ చికిత్స మరియు ప్రయోజనాలు ప్రభావితం కావు. వైదొలగాలంటే, పరిశోధకునికి నేరుగా లేదా ఫోన్ ద్వారా ({{investigatorPhone}}) తెలియజేయండి. మీరు వైదొలగితే, ఇప్పటికే సేకరించిన మీ సమాచారం {{dataOnWithdrawal}}.' },
+      { el: 'contacts', text: 'అధ్యయనం గురించి ప్రశ్నలకు: {{investigatorName}}, {{investigatorPhone}}. గైడ్: {{guideName}}, {{department}} విభాగం, {{institution}}. మీ హక్కుల గురించి ప్రశ్నలకు: మెంబర్ సెక్రటరీ, సంస్థాగత నైతిక కమిటీ, {{iecContact}}. ఈ అధ్యయనం గురించి ఫిర్యాదులు: {{grievanceContact}}.' }
     ],
     icf: [
       '"{{studyTitle}}" అధ్యయనానికి సంబంధించిన సమాచార పత్రాన్ని (వెర్షన్ {{pisVersion}}, తేదీ {{pisDate}}) నేను చదివాను లేదా నాకు చదివి వినిపించారు, మరియు ప్రశ్నలు అడిగే అవకాశం నాకు లభించింది అని నేను ధృవీకరిస్తున్నాను.',
@@ -461,12 +461,12 @@ const CONSENT_TEMPLATES = {
       { el: 'risks', text: 'संभावित जोखिम या असुविधाएँ: {{risks}}।' },
       { el: 'benefits', text: 'संभावित लाभ: {{benefits}}।' },
       { el: 'alternatives', text: 'आपके लिए उपलब्ध अन्य उपचार: {{alternatives}}।' },
-      { el: 'confidentiality', text: 'आपके रिकॉर्ड एक कोड नंबर से पहचाने जाएँगे। किसी भी रिपोर्ट या प्रकाशन में आपका नाम नहीं होगा। आपके रिकॉर्ड शोधकर्ता, आचार समिति और नियामक प्राधिकरण देख सकते हैं। {{confidentialityLimits}}' },
+      { el: 'confidentiality', text: 'आपके रिकॉर्ड एक कोड नंबर से पहचाने जाएँगे। किसी भी रिपोर्ट या प्रकाशन में आपका नाम नहीं होगा। आपके रिकॉर्ड शोधकर्ता, आचार समिति और नियामक प्राधिकरण देख सकते हैं। अध्ययन की जानकारी अन्वेषक के अपने उपकरण (और उसके एन्क्रिप्टेड बैकअप) पर एन्क्रिप्टेड रूप में रखी जाएगी; केवल अध्ययन दल ही उसे खोल सकता है। {{confidentialityLimits}}' },
       { el: 'photos', text: 'फ़ोटो: {{photoUse}}। जिन फ़ोटो से आपकी पहचान हो सकती है, वे आपकी अलग लिखित अनुमति के बिना प्रकाशित नहीं की जाएँगी। जानकारी {{storagePeriod}} तक रखी जाएगी।' },
       { el: 'payment', text: 'खर्च और भुगतान: {{payment}}।' },
       { el: 'compensation', text: 'यदि इस अध्ययन के कारण आपको कोई हानि होती है, तो मुफ़्त उपचार दिया जाएगा और {{compensationPolicy}} के अनुसार मुआवज़ा दिया जाएगा।' },
-      { el: 'withdrawal', text: 'भाग लेना पूरी तरह स्वैच्छिक है। आप मना कर सकते हैं, या किसी भी समय बिना कारण बताए अध्ययन छोड़ सकते हैं। आपका सामान्य उपचार और लाभ प्रभावित नहीं होंगे।' },
-      { el: 'contacts', text: 'अध्ययन के बारे में प्रश्नों के लिए: {{investigatorName}}, {{investigatorPhone}}। गाइड: {{guideName}}, {{department}} विभाग, {{institution}}। अपने अधिकारों के बारे में प्रश्नों के लिए: सदस्य सचिव, संस्थागत आचार समिति, {{iecContact}}।' }
+      { el: 'withdrawal', text: 'भाग लेना पूरी तरह स्वैच्छिक है। आप मना कर सकते हैं, या किसी भी समय बिना कारण बताए अध्ययन छोड़ सकते हैं। आपका सामान्य उपचार और लाभ प्रभावित नहीं होंगे। अध्ययन छोड़ने के लिए अन्वेषक को स्वयं या फ़ोन ({{investigatorPhone}}) पर बताएँ। यदि आप अध्ययन छोड़ते हैं, तो आपके बारे में पहले से एकत्र की गई जानकारी {{dataOnWithdrawal}}।' },
+      { el: 'contacts', text: 'अध्ययन के बारे में प्रश्नों के लिए: {{investigatorName}}, {{investigatorPhone}}। गाइड: {{guideName}}, {{department}} विभाग, {{institution}}। अपने अधिकारों के बारे में प्रश्नों के लिए: सदस्य सचिव, संस्थागत आचार समिति, {{iecContact}}। इस अध्ययन के बारे में शिकायत: {{grievanceContact}}।' }
     ],
     icf: [
       'मैं पुष्टि करता/करती हूँ कि मैंने "{{studyTitle}}" अध्ययन का प्रतिभागी सूचना पत्र (संस्करण {{pisVersion}}, दिनांक {{pisDate}}) पढ़ लिया है या मुझे पढ़कर सुनाया गया है, और मुझे प्रश्न पूछने का अवसर मिला है।',
@@ -479,7 +479,8 @@ const CONSENT_TEMPLATES = {
 };
 
 const CONSENT_PLACEHOLDERS = ['studyTitle', 'studyPurpose', 'procedures', 'duration', 'visits', 'sampleSize', 'risks', 'benefits', 'alternatives', 'confidentialityLimits',
-  'photoUse', 'storagePeriod', 'payment', 'compensationPolicy', 'investigatorName', 'investigatorPhone', 'guideName', 'department', 'institution', 'iecContact', 'pisVersion', 'pisDate'];
+  'photoUse', 'storagePeriod', 'payment', 'compensationPolicy', 'investigatorName', 'investigatorPhone', 'guideName', 'department', 'institution', 'iecContact', 'pisVersion', 'pisDate',
+  'dataOnWithdrawal', /* e.g. "deleted" or "kept without your name or any identifier" (in each language) */ 'grievanceContact'];
 
 /* Fill {{placeholders}}; unfilled ones are left visible as [[name]] so nothing is silently blank. */
 function fillTemplate(text, values) {

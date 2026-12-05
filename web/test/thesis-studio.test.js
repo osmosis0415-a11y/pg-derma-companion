@@ -166,3 +166,9 @@ eq('1-prop warns d >= 1-p', 1, T.ssSingleProportion({ p: 0.97, d: 0.05 }).warnin
 eq('1-prop warns d == p', 1, T.ssSingleProportion({ p: 0.05, d: 0.05 }).warnings.length);
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASS');
+/* Fix round 1 (security 1): withdrawal data handling, encrypted storage, how to withdraw, grievance contact — all languages */
+['en', 'te', 'hi'].forEach(l => { const all = T.TEMPLATES.consent[l].pis.map(p => p.text).join(' ');
+  eq(l + ' consent has {{dataOnWithdrawal}} and {{grievanceContact}}', [true, true], [all.includes('{{dataOnWithdrawal}}'), all.includes('{{grievanceContact}}')]);
+  eq(l + ' consent: how to withdraw uses investigator phone', true, /\{\{investigatorPhone\}\}\)/.test(T.TEMPLATES.consent[l].pis.find(p => p.el === 'withdrawal').text)); });
+eq('en consent states encrypted storage on investigator device', true, /encrypted form on the investigator/.test(T.TEMPLATES.consent.en.pis.find(p => p.el === 'confidentiality').text));
+eq('new placeholders listed', [true, true], ['dataOnWithdrawal', 'grievanceContact'].map(k => T.TEMPLATES.placeholders.includes(k)));

@@ -176,11 +176,15 @@ Files: `web/src/thesis-stats.js` (statistics), `web/src/thesis-docx.js` (master 
 
 ## Statistics choices (please check)
 
-- Mann-Whitney and Wilcoxon use the normal approximation with tie correction and **no** continuity correction by default (as SPSS reports). A continuity-corrected version is available in the engine and tested. Mann-Whitney also has an exact p for groups up to 25 with no ties.
+- Mann-Whitney and Wilcoxon choose the method the way SciPy's default (`method='auto'`) does, and the result and the draft sentence name the method used:
+  - Mann-Whitney: **exact** p when there are no ties and at least one group has 8 or fewer values; otherwise the normal approximation with tie correction. Example: 10, 12.5, 11 vs 14, 13.5, 16.2 gives U = 0, exact p = 0.100 (not significant). The normal approximation would give p = 0.0495 (wrongly "significant").
+  - Wilcoxon signed-rank: **exact** p when n ≤ 50 with no ties and no zero differences; with tied ranks (no zeros) and n ≤ 13, the exact distribution over all sign permutations (SciPy runs the same exhaustive permutation test); otherwise the normal approximation with tie correction.
+  - The normal approximation uses **no** continuity correction (as SPSS reports). SciPy's and R's defaults use a correction, so their p-values are slightly larger. A continuity-corrected version is in the engine and tested.
 - Wilcoxon drops zero differences (Wilcoxon method) by default; the Pratt method is available.
 - Chi-square is Pearson without Yates correction; a warning appears when more than 20% of expected counts are below 5 (and suggests Fisher for 2×2). Yates is available in the engine.
+- p-values are shown to 3 decimals (p < 0.001 below that). If rounding would put p on the other side of α, more digits are shown (for example p = 0.0495 rather than 0.050), so the number always agrees with "significant / not significant".
 - Quartiles use the R / Excel QUARTILE.INC method (type 7). SPSS "Explore" uses a slightly different method (weighted average), so IQRs can differ a little from SPSS on small samples.
-- Every p-value was checked against SciPy 1.18.1 on 2 to 6 datasets per test (45 reference values plus distribution spot checks), matching to at least 6 significant figures; see `thesis-stats.test.js`.
+- Every p-value was checked against SciPy 1.18.1 on 2 to 6 datasets per test (51 reference values plus distribution spot checks, including six cases with SciPy's default method choice), matching to at least 6 significant figures; see `thesis-stats.test.js`.
 
 ## Not done yet
 
@@ -196,3 +200,16 @@ Files: `web/src/thesis-stats.js` (statistics), `web/src/thesis-docx.js` (master 
 8. Does your guide expect Mann-Whitney / Wilcoxon p-values from SPSS (no continuity correction) or from R (with correction)? The default is SPSS.
 9. Should the master chart in the annexure be included by default, or only the master chart key?
 10. Analytics: opening the Thesis Studio screen is counted like other screens in the opt-in usage count (screen name only, no content). Is that OK?
+
+## Part 2, fix round 1 (QA and security review)
+
+- .docx: paragraph properties are now in the order the Word schema requires. The file passes the docx skill's OOXML validator (`validate.py`), which the test runs when it is available.
+- Mann-Whitney / Wilcoxon: exact p for small samples, as described above. The method used is shown on the result and in the draft.
+- p-values near α: shown with enough digits to agree with the significance statement.
+- "Include identifiers" in the master chart switches off again on leaving that tab, switching form, or locking the app.
+- Long labels and the paper form no longer cause sideways scrolling on a 360 px phone.
+- Consent / PIS (all three languages): adds that study data are stored encrypted on the investigator's device, how to withdraw (tell the investigator in person or by phone), what happens to data already collected (`{{dataOnWithdrawal}}`, e.g. "deleted" or "kept without your name"), and a grievance contact (`{{grievanceContact}}`). The new Telugu and Hindi sentences also need checking by a native speaker / the IEC.
+- Form builder: a field whose code or label looks like a name, UHID, phone/mobile number, address, Aadhaar or date of birth is pre-marked "identifies the participant", with a hint.
+- Sync: merging Thesis Studio data from another device ignores unsafe keys and malformed lists.
+
+11. For data already collected when a participant withdraws: should the default be "deleted" or "kept without your name"? Does your IEC require one?

@@ -36,12 +36,18 @@ function merge3Arr(b, l, r) {
 }
 function merge3Val(b, l, r) { const js = JSON.stringify; return js(l) === js(b) ? r : l; }
 function merge3Obj(b, l, r) { const o = {}; b = b || {}; l = l || {}; r = r || {}; for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) { const v = merge3Val(b[k], l[k], r[k]); if (v !== undefined) o[k] = v; } return o; }
-/* Thesis Studio (beta): lists merge by id; chapters/meta/consent merge per key. */
+/* Thesis Studio (beta): lists merge by id; chapters/meta/consent merge per key.
+   Hardened: prototype-polluting keys are dropped and non-arrays / non-objects are coerced before merging. */
+const ST_BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
+const stArr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
+const stObj = v => { const o = Object.create(null); if (v && typeof v === 'object' && !Array.isArray(v)) for (const k of Object.keys(v)) if (!ST_BAD_KEYS.includes(k)) o[k] = v[k]; return o; };
 function mergeStudio(b, l, r) {
-  if (!l) return r; if (!r) return l; b = b || {};
-  const o = Object.assign({}, r, l);
-  for (const k of ['forms', 'records', 'refs', 'deadlines', 'analyses']) o[k] = merge3Arr(b[k], l[k] || [], r[k] || []);
-  for (const k of ['chapters', 'meta', 'consent']) o[k] = merge3Obj(b[k], l[k], r[k]);
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObj(l) && !isObj(r)) return l; if (!isObj(l)) l = {}; if (!isObj(r)) r = {}; b = isObj(b) ? b : {};
+  const o = {};
+  for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) if (!ST_BAD_KEYS.includes(k)) o[k] = k in l ? l[k] : r[k];
+  for (const k of ['forms', 'records', 'refs', 'deadlines', 'analyses']) o[k] = merge3Arr(stArr(b[k]), stArr(l[k]), stArr(r[k]));
+  for (const k of ['chapters', 'meta', 'consent']) { const m = merge3Obj(stObj(b[k]), stObj(l[k]), stObj(r[k])), c = {}; for (const x of Object.keys(m)) if (!ST_BAD_KEYS.includes(x)) c[x] = m[x]; o[k] = c; }
   return o;
 }
 function mergeDB(base, local, remote) {

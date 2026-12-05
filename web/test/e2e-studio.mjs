@@ -109,6 +109,46 @@ await click('[data-act=stasave]', 600);
 await go('#/studio?t=analysis&k=mwu', 500); await ev(`$('#st_v1').value='age'; $('#st_v2').value='itch'`); await click('[data-act=strun]', 500);
 chk('Mann-Whitney runs', await ev(`$('.stresult').textContent.includes('Mann-Whitney')`));
 
+// ---- D2: small groups without ties use the exact Mann-Whitney p (SciPy 'auto' rule)
+await ev(`(()=>{ const f={id:'d2',name:'D2 check',version:1,fields:[{id:'grp',type:'mcq',label:'Group',options:['A','B']},{id:'val',type:'numeric',label:'Value'}]};
+  D.studio.forms.push(f); [['A',10],['A',12.5],['A',11],['B',14],['B',13.5],['B',16.2]].forEach((r,i)=>D.studio.records.push(Object.assign({id:'d2r'+i,studyId:'D'+i,date:'2026-12-01'},ThesisStudio.stampRecord(f,{grp:r[0],val:r[1]})))); })()`);
+await go('#/studio?t=analysis&f=d2&k=mwu', 600);
+await ev(`$('#st_v1').value='val'; $('#st_v2').value='grp'`); await click('[data-act=strun]', 600);
+const d2txt = await ev(`$('.stresult').textContent`);
+chk('D2: 3 vs 3 Mann-Whitney uses exact p = 0.100, not significant', /Mann-Whitney U test \(exact\)/.test(d2txt) && /p = 0\.100/.test(d2txt) && /not significant/.test(d2txt));
+await click('[data-act=stasave]', 600);
+chk('D2: results draft names the method', await ev(`D.studio.analyses.at(-1).draft.includes('(exact), p = 0.100')`));
+
+// ---- D4: "include identifiers" resets on leaving the chart tab, switching form and locking
+const identOn = async () => { await ev(`(()=>{window.__dlgQueue=[true]; const c=$('#st_ident'); c.checked=true; c.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(600); return ev(`$$('#st_mc thead th').some(t=>t.textContent==='Name')`); };
+const identShown = () => ev(`$('#st_ident').checked || $$('#st_mc thead th').some(t=>t.textContent==='Name')`);
+const f1 = await ev(`D.studio.forms[0].id`);
+await go(`#/studio?t=chart&f=${f1}`, 600);
+chk('D4: identifiers shown after ticking + confirming', await identOn());
+await go(`#/studio?t=analysis&f=${f1}`, 400); await go(`#/studio?t=chart&f=${f1}`, 600);
+chk('D4: reset after leaving the chart tab', !(await identShown()));
+chk('D4: ticked again', await identOn()); await go('#/studio?t=chart&f=d2', 600);
+chk('D4: reset after switching form', !(await identShown()));
+await go(`#/studio?t=chart&f=${f1}`, 500); chk('D4: ticked before lock', await identOn());
+await ev(`ACT.lock()`); await sleep(1200);
+await ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sleep(2500);
+await go(`#/studio?t=chart&f=${f1}`, 600);
+chk('D4: reset after lock / unlock', !!(await ev(`$('#st_ident')`)) && !(await identShown()));
+
+// ---- security 3: identifier-like field names are pre-ticked with a hint
+await go('#/studio?t=forms', 500); await ev(`ACT.stfedit({dataset:{id:'d2'}})`); await sleep(300);
+await ev(`$('#sf_label').value='Patient mobile number'; $('#sf_label').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('identifier-like label pre-ticks "identifies the participant" and shows hint', await ev(`$('#sf_ident').checked && !$('#sf_idhint').hidden`));
+await ev(`closeSheet()`);
+
+// ---- D5: no horizontal scroll at 360px on paper form and data entry with long labels
+await ev(`D.studio.forms.find(f=>f.id==='d2').fields.push({id:'longlabel_with_a_very_long_code_name_xx',type:'mcq',label:'A_very_long_label_without_spaces_'.repeat(4),options:['An extremely long option label that keeps going and going and going','B']})`);
+await go('#/studio?t=paper&f=d2', 600);
+chk('D5: paper form has no horizontal page scroll at 360px', await ev(`document.documentElement.scrollWidth <= innerWidth + 1`));
+await go('#/studio?t=entry&f=d2', 600);
+chk('D5: data entry has no horizontal page scroll with long labels', await ev(`document.documentElement.scrollWidth <= innerWidth + 1`));
+await ev(`D.studio.forms.find(f=>f.id==='d2').fields.pop()`);
+
 // ---- references, chapters, timeline, docx
 await go('#/studio?t=refs', 500);
 await ev(`$('#rf_authors').value='Kroenke K; Spitzer RL; Williams JB'; $('#rf_title').value='The PHQ-9: validity of a brief depression severity measure'; $('#rf_journal').value='J Gen Intern Med'; $('#rf_year').value='2001'; $('#rf_volume').value='16'; $('#rf_issue').value='9'; $('#rf_pages').value='606-613'`);
@@ -131,12 +171,12 @@ chk('timeline flags overdue', await ev(`document.body.textContent.includes('over
 await ev(`Store.flush()`); await sleep(300);
 await send('Page.reload'); await sleep(2000);
 await ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sleep(2500);
-chk('studio data persists in the encrypted vault', await ev(`D && D.studio && D.studio.records.length===4 && D.studio.refs.length===1`));
+chk('studio data persists in the encrypted vault', await ev(`D && D.studio && D.studio.records.filter(r=>/^S0/.test(r.studyId)).length===4 && D.studio.refs.length===1`));
 chk('vault blob does not contain plaintext study data', await ev(`IDB.get('kv','db').then(o=>!new TextDecoder().decode(new Uint8Array(o.data)).includes('S01'))`));
 
 // ---- gate off again hides it
 await ev(`D.settings.betaDepts = false`); await go('#/home'); await go('#/more');
-chk('beta off again: tile hidden, data kept', await ev(`!$('a[href="#/studio"]') && D.studio.records.length===4`));
+chk('beta off again: tile hidden, data kept', await ev(`!$('a[href="#/studio"]') && D.studio.records.length===10`));
 
 const bad = errs.filter(Boolean);
 chk('no console errors / exceptions', bad.length === 0);

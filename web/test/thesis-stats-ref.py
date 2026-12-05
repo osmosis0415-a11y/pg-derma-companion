@@ -17,6 +17,11 @@ D = {
   'x':  [1.2, 2.4, 3.1, 4.8, 5.0, 6.3, 7.7, 8.1, 9.6, 10.2, 11.5, 12.9],
   'y':  [2.1, 2.9, 3.0, 5.5, 4.9, 7.2, 6.8, 9.9, 9.1, 12.0, 11.1, 14.2],
   'y2': [5, 3, 6, 2, 7, 4, 4, 8, 3, 5, 6, 2],
+  'd2a': [10, 12.5, 11], 'd2b': [14, 13.5, 16.2],
+  'w1': [8.1, 7.4, 9.9, 6.2, 8.75, 7.7, 10.3, 9.1, 6.9, 8.4],
+  'w2': [7.2, 7.95, 8.1, 6.85, 7.0, 7.12, 8.6, 8.05, 6.27, 7.45],
+  'w30a': [round(10 + ((i * 37) % 23) / 3.7, 3) for i in range(30)],
+  'w30b': [round(10 + ((i * 53) % 29) / 4.1 - 0.37 * i / 7 + 0.0011 * i, 4) for i in range(30)],
   'nt1': [12.1, 14.3, 9.8, 15.2, 11.7, 13.9, 10.4, 16.8, 12.9, 14.9, 11.2],
   'nt2': [13.4, 15.9, 17.2, 14.1, 16.4, 18.3, 15.1, 17.9, 13.1, 16.0],
 }
@@ -32,6 +37,13 @@ for a, b in [('g1', 'g2'), ('tieA', 'tieB'), ('smallA', 'smallB')]:
 r = S.mannwhitneyu(D['smallA'], D['smallB'], method='exact'); put('mwuexact_smallA_smallB', r.statistic, r.pvalue)
 r = S.mannwhitneyu(D['nt1'], D['nt2'], method='exact'); put('mwuexact_nt1_nt2', r.statistic, r.pvalue)
 
+# SciPy default method='auto' (method choice must match ours)
+r = S.mannwhitneyu(D['d2a'], D['d2b']); put('mwuauto_d2a_d2b', r.statistic, r.pvalue)
+r = S.mannwhitneyu(D['smallA'], D['smallB']); put('mwuauto_smallA_smallB', r.statistic, r.pvalue)
+r = S.mannwhitneyu(D['smallA'], D['g1']); put('mwuauto_smallA_g1', r.statistic, r.pvalue)
+r = S.wilcoxon(D['w1'], D['w2']); put('wilcoxonauto_w1_w2', r.statistic, r.pvalue)
+r = S.wilcoxon(D['x'], D['y']); put('wilcoxonauto_x_y', r.statistic, r.pvalue)
+r = S.wilcoxon(D['w30a'], D['w30b']); put('wilcoxonauto_w30', r.statistic, r.pvalue)
 r = S.ttest_rel(D['pre'], D['post']); put('paired_pre_post', r.statistic, r.pvalue, len(D['pre']) - 1)
 r = S.ttest_rel(D['x'], D['y']); put('paired_x_y', r.statistic, r.pvalue, len(D['x']) - 1)
 for zm in ['wilcox', 'pratt']:

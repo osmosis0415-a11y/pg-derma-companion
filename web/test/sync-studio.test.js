@@ -1,0 +1,22 @@
+/* mergeStudio (sync.js) hardening: extracts the pure merge helpers from sync.js and runs them in a sandbox. */
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(__dirname + '/../src/sync.js', 'utf8');
+const grab = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i); if (i < 0 || j < 0) throw new Error('cannot find ' + from); return src.slice(i, j); };
+const code = grab('function merge3Arr', 'function mergeDB(') + '\n;({ mergeStudio });';
+const { mergeStudio } = vm.runInNewContext(code, {});
+let fails = 0, n = 0; const ok = (name, c) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + name); if (!c) { fails++; process.exitCode = 1; } };
+const base = { records: [{ id: 'a', v: 1 }], chapters: { intro: 'x' } };
+const local = { records: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }], chapters: { intro: 'x', aims: 'mine' } };
+const remote = { records: [{ id: 'a', v: 9 }, { id: 'c', v: 3 }], chapters: { intro: 'theirs' } };
+const m = mergeStudio(base, local, remote);
+ok('records merge by id (remote edit + both additions)', JSON.stringify(m.records.map(r => r.id + r.v).sort()) === '["a9","b2","c3"]');
+ok('chapters merge per key', m.chapters.intro === 'theirs' && m.chapters.aims === 'mine');
+const evil = JSON.parse('{"__proto__":{"polluted":1},"constructor":{"x":1},"forms":"notarray","records":{"0":1},"refs":[1,null,"s",{"id":"r1"}],"chapters":{"__proto__":{"polluted":1},"intro":"ok"},"meta":[1,2]}');
+const e = mergeStudio(undefined, { forms: [] }, evil);
+ok('no prototype pollution', ({}).polluted === undefined && Object.prototype.polluted === undefined && !Object.prototype.hasOwnProperty.call(e, '__proto__') && !Object.prototype.hasOwnProperty.call(e, 'constructor'));
+ok('non-arrays coerced to []', Array.isArray(e.forms) && e.forms.length === 0 && Array.isArray(e.records) && e.records.length === 0);
+ok('non-object list items dropped', e.refs.length === 1 && e.refs[0].id === 'r1');
+ok('chapters: __proto__ key dropped, others kept', e.chapters.intro === 'ok' && e.chapters.polluted === undefined && !Object.prototype.hasOwnProperty.call(e.chapters, '__proto__'));
+ok('meta array coerced to object', e.meta && !Array.isArray(e.meta) && Object.keys(e.meta).length === 0);
+ok('one side missing returns the other side merged', mergeStudio(null, null, { records: [{ id: 'z' }] }).records[0].id === 'z');
+console.log(`${n - fails}/${n} passed`);

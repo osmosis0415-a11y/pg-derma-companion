@@ -20,6 +20,9 @@ function vStudio() {
   const S = SD(), t = ST_TABS.some(x => x[0] === ROUTE.q.t) ? ROUTE.q.t : 'forms';
   setTitle('Thesis Studio (beta)');
   const cur = stCurForm(); if (cur && S.meta.curForm !== cur.id) { S.meta.curForm = cur.id; Store.save(); }
+  /* "include identifiers" never carries over: reset on leaving the chart tab or switching form */
+  if (t !== 'chart' || !cur || cur.id !== stIdentForm) stReset();
+  if (cur) stIdentForm = cur.id;
   main().innerHTML = `<nav class="chips scroll sttabs" aria-label="Thesis Studio sections">${ST_TABS.map(([k, l]) => `<a class="chip${k === t ? ' on' : ''}" href="#/studio?t=${k}" data-st="${k}">${l}</a>`).join('')}</nav><div id="stbody"></div>`;
   STV[t](cur);
 }
@@ -28,7 +31,7 @@ const STV = {};
 /* ---------- Forms ---------- */
 STV.forms = cur => {
   const S = SD();
-  $('#stbody').innerHTML = `<div class="card"><h3>Your forms</h3>${S.forms.map(f => { const n = stRecs(f).length, lic = f.scaleId ? (TS_SCALE(f.scaleId) || {}).licence : null; return `<div class="li"><div><b>${esc(f.name || f.id)}</b> ${stLic(lic)} <span class="tag">v${f.version || 1}</span>${stHasData(f) ? ' <span class="badge amber">locked: data entered</span>' : ''}<small>${(f.fields || []).length} fields · ${n} record${n === 1 ? '' : 's'}</small></div><div class="btnrow"><button class="btn xs ghost" data-act="stfedit" data-id="${esc(f.id)}">Fields</button>${n ? '' : `<button class="btn xs ghost danger" data-act="stfdel" data-id="${esc(f.id)}">Delete</button>`}</div></div>`; }).join('') || empty('No forms yet', 'Start from a scale below or a blank form')}
+  $('#stbody').innerHTML = `<div class="card"><h3>Your forms</h3>${S.forms.map(f => { const n = stRecs(f).length, lic = f.scaleId ? (TS_SCALE(f.scaleId) || {}).licence : null; return `<div class="li"><div><b>${esc(f.name || f.id)}</b> ${stLic(lic)} <span class="tag">v${esc(f.version || 1)}</span>${stHasData(f) ? ' <span class="badge amber">locked: data entered</span>' : ''}<small>${(f.fields || []).length} fields · ${n} record${n === 1 ? '' : 's'}</small></div><div class="btnrow"><button class="btn xs ghost" data-act="stfedit" data-id="${esc(f.id)}">Fields</button>${n ? '' : `<button class="btn xs ghost danger" data-act="stfdel" data-id="${esc(f.id)}">Delete</button>`}</div></div>`; }).join('') || empty('No forms yet', 'Start from a scale below or a blank form')}
     <div class="btnrow"><button class="btn sm" data-act="stfnew">+ Blank form</button></div>
     <p class="small muted">Tip: add a single-choice field such as "Group" (Case / Control) so the Analysis tab can compare groups. Once a record is entered, the version is locked; later edits create a new version and old records keep theirs.</p></div>
   <div class="card"><h3>Scale library</h3><p class="small muted">Scales marked "permission needed" are listed for reference only. Their items are not included; get the licence and official translation first.</p>
@@ -47,7 +50,7 @@ ACT.stfdel = async el => { const S = SD(), f = stForm(el.dataset.id); if (!f || 
 function stFieldRow(f) { return `<div class="li"><div><b>${esc(f.id)}</b> <span class="tag">${esc(f.type)}</span>${f.required ? ' <span class="tag">required</span>' : ''}${f.showIf ? ` <span class="tag">if ${esc(f.showIf.field)} = ${esc(f.showIf.value)}</span>` : ''}<small>${esc(f.label || '')}${f.options ? ' · ' + esc(f.options.map(o => typeof o === 'object' ? o.label : o).join(' / ')) : ''}</small></div><button class="btn xs ghost danger" data-act="stfdrop" data-form="${esc(f._form)}" data-id="${esc(f.id)}">Remove</button></div>`; }
 ACT.stfedit = el => {
   const f = stForm(el.dataset.id); if (!f) return;
-  openSheet(`<h3>${esc(f.name || f.id)} <span class="tag">v${f.version || 1}</span></h3>${stHasData(f) ? '<p class="info small">Records exist for this version. Changes create version ' + ((f.version || 1) + 1) + '; existing records stay on their version.</p>' : ''}
+  openSheet(`<h3>${esc(f.name || f.id)} <span class="tag">v${esc(f.version || 1)}</span></h3>${stHasData(f) ? '<p class="info small">Records exist for this version. Changes create version ' + esc((Number(f.version) || 1) + 1) + '; existing records stay on their version.</p>' : ''}
     <div class="list">${(f.fields || []).map(x => stFieldRow(Object.assign({ _form: f.id }, x))).join('') || empty('No fields')}</div>
     <div class="form" id="stfadd"><h4 style="margin-top:12px">Add field</h4>
       <div class="grid2"><label>Code (SPSS name)<input id="sf_code" maxlength="32" placeholder="e.g. age"></label><label>Type<select id="sf_type">${optList(ST_TYPES, 'mcq')}</select></label></div>
@@ -57,9 +60,16 @@ ACT.stfedit = el => {
       <div class="grid2"><label>Show only if field<select id="sf_if"><option value="">(always shown)</option>${(f.fields || []).map(x => `<option value="${esc(x.id)}">${esc(x.id)}</option>`).join('')}</select></label><label>equals<input id="sf_ifv"></label></div>
       <label class="row"><input type="checkbox" id="sf_req"> Required</label>
       <label class="row"><input type="checkbox" id="sf_ident"> Identifies the participant (left out of exports by default)</label>
+      <p class="stwarn" id="sf_idhint" hidden>This looks like an identifier (name, UHID, phone, address, Aadhaar, date of birth). It is marked "identifies the participant" so exports leave it out. Prefer collecting age instead of date of birth.</p>
       <p class="err" id="sf_err"></p>
       <div class="btnrow"><button class="btn" data-act="stfaddsave" data-id="${esc(f.id)}">Add field</button><button class="btn ghost" data-act="stclose">Done</button></div></div>`);
+  stIdentHint();
 };
+const ST_IDENT_RE = /name|uhid|phone|mobile|address|aadhaar|dob/i;
+function stIdentHint() {
+  let was = false; const chk = () => { const hit = ST_IDENT_RE.test(val('sf_code') + ' ' + val('sf_label')); if (hit && !was) $('#sf_ident').checked = true; $('#sf_idhint').hidden = !hit; was = hit; };
+  ['sf_code', 'sf_label'].forEach(id => $('#' + id).addEventListener('input', chk));
+}
 ACT.stclose = () => { closeSheet(); render(); };
 /* Apply an edit to a form, bumping the version when data exists for the current one. */
 function stEditForm(f, mutate) {
@@ -123,7 +133,7 @@ function stLive(form) {
 STV.entry = form => {
   if (!form) return $('#stbody').innerHTML = stNoForm();
   const recs = stRecs(form).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-  $('#stbody').innerHTML = `${stFormPick(form, 'entry')}<div class="card form" id="stentry"><h3>${esc(form.name || form.id)} <span class="tag">v${form.version || 1}</span></h3>
+  $('#stbody').innerHTML = `${stFormPick(form, 'entry')}<div class="card form" id="stentry"><h3>${esc(form.name || form.id)} <span class="tag">v${esc(form.version || 1)}</span></h3>
     ${(form.fields || []).length ? '' : '<p class="info small">This form has no fields yet. Add them in the Forms tab.</p>'}
     <div class="grid2"><label>Study ID *<input id="st_sid" autocomplete="off" placeholder="e.g. S01"></label><label>Date<input id="st_date" type="date" value="${today()}"></label></div>
     <details><summary class="small">Identifiers (optional, kept encrypted on this phone, left out of exports)</summary><div class="grid2"><label>Name<input id="st_name" autocomplete="off"></label><label>UHID<input id="st_uhid" autocomplete="off"></label></div><label>Phone<input id="st_phone" inputmode="tel" autocomplete="off"></label></details>
@@ -165,12 +175,14 @@ function stPaperHTML(form) {
 }
 STV.paper = form => {
   if (!form) return $('#stbody').innerHTML = stNoForm();
-  $('#stbody').innerHTML = `${stFormPick(form, 'paper')}<div class="card"><div class="btnrow"><button class="btn" data-act="stpaperprint">Print paper form</button></div><div class="stpaper">${stPaperHTML(form)}</div></div>`;
+  $('#stbody').innerHTML = `${stFormPick(form, 'paper')}<div class="card"><div class="btnrow"><button class="btn" data-act="stpaperprint">Print paper form</button></div><div class="stpaper stscroll">${stPaperHTML(form)}</div></div>`;
 };
 ACT.stpaperprint = () => { const f = stCurForm(); if (!f) return; $('#print').innerHTML = stPaperHTML(f); window.print(); };
 
 /* ---------- Master chart ---------- */
-let stIdent = false;
+let stIdent = false, stIdentForm = null;
+/* Called on leaving the master chart / switching form (vStudio) and on lock (app.js lockApp). */
+function stReset() { stIdent = false; stLast = null; }
 STV.chart = form => {
   if (!form) return $('#stbody').innerHTML = stNoForm();
   const mc = ThesisDocs.masterChart(form, SD().records, { includeIdentifiers: stIdent });
@@ -208,7 +220,7 @@ function stAnalyze(mc, kind, v1, v2, alpha) {
     const r = kind === 'fisher' ? S2.fisherExact(ct.table) : S2.chiSquare(ct.table);
     const G = ct.rowLevels.map(v => stLvl(c2, v)), O = ct.colLevels.map(v => stLvl(c1, v));
     const table = [[L2 + ' \\ ' + L1].concat(O).concat(['Total'])].concat(ct.table.map((row, i) => [G[i]].concat(row.map(k => `${k} (${stF1(k / ThesisDocs_sum(row) * 100)}%)`)).concat([ThesisDocs_sum(row)])));
-    table.push([r.test, kind === 'fisher' ? ThesisStats.fmtP(r.p) : `χ²(${r.df}) = ${r.statistic.toFixed(2)}, ${ThesisStats.fmtP(r.p)}`].concat(O.map(() => '')));
+    table.push([r.test, kind === 'fisher' ? ThesisStats.fmtP(r.p, alpha) : `χ²(${r.df}) = ${r.statistic.toFixed(2)}, ${ThesisStats.fmtP(r.p, alpha)}`].concat(O.map(() => '')));
     return { kind, title: L1 + ' by ' + L2, result: r, table, chart: { type: 'cat', series: ct.table.map((row, i) => ({ label: G[i], bars: row.map((k, j) => ({ label: O[j], value: k / ThesisDocs_sum(row) * 100, n: k })) })) }, draft: S2.draftResults({ kind, result: r, groupLabels: G, outcomeLevel: L1 + ' = ' + O[0], alpha }) };
   }
   if (['ttest', 'welch', 'mwu', 'anova', 'kruskal'].includes(kind)) {
@@ -218,20 +230,20 @@ function stAnalyze(mc, kind, v1, v2, alpha) {
     const groups = lv.map(g => x.filter((v, i) => String(y[i]) === g && !blank(v)).map(Number)), G = lv.map(g => stLvl(c2, g));
     const r = kind === 'ttest' ? S2.tTestIndependent(groups[0], groups[1]) : kind === 'welch' ? S2.tTestIndependent(groups[0], groups[1], { welch: true }) : kind === 'mwu' ? S2.mannWhitney(groups[0], groups[1]) : kind === 'anova' ? S2.anova(groups) : S2.kruskal(groups);
     const ds = groups.map(g => S2.describe(g));
-    const table = [[L2, 'n', 'Mean ± SD', 'Median (IQR)']].concat(ds.map((d, i) => [G[i], d.n, stMSD(d), stMIQR(d)])).concat([[r.test, stStatLine(r), '', '']]);
+    const table = [[L2, 'n', 'Mean ± SD', 'Median (IQR)']].concat(ds.map((d, i) => [G[i], d.n, stMSD(d), stMIQR(d)])).concat([[r.test, stStatLine(r, alpha), '', '']]);
     return { kind, title: L1 + ' by ' + L2, result: r, table, chart: { type: 'num', groups: groups.map((g, i) => ({ label: G[i], values: g })) }, draft: S2.draftResults({ kind, result: r, label: L1, groupLabels: G, alpha }) };
   }
   if (['paired', 'wilcoxon', 'pearson', 'spearman'].includes(kind)) {
     const r = kind === 'paired' ? S2.tTestPaired(x, y) : kind === 'wilcoxon' ? S2.wilcoxon(x, y) : kind === 'pearson' ? S2.pearson(x, y) : S2.spearman(x, y);
     const both = x.map((v, i) => [v, y[i]]).filter(p => !blank(p[0]) && !blank(p[1])).map(p => [Number(p[0]), Number(p[1])]);
-    if (kind === 'pearson' || kind === 'spearman') return { kind, title: L1 + ' vs ' + L2, result: r, table: [['Variables', 'n', r.statName, 'p'], [L1 + ' × ' + L2, r.n, r.statistic.toFixed(2), ThesisStats.fmtP(r.p)]], chart: { type: 'xy', points: both, xl: L1, yl: L2 }, draft: S2.draftResults({ kind, result: r, label: L1, label2: L2, alpha }) };
+    if (kind === 'pearson' || kind === 'spearman') return { kind, title: L1 + ' vs ' + L2, result: r, table: [['Variables', 'n', r.statName, 'p'], [L1 + ' × ' + L2, r.n, r.statistic.toFixed(2), ThesisStats.fmtP(r.p, alpha)]], chart: { type: 'xy', points: both, xl: L1, yl: L2 }, draft: S2.draftResults({ kind, result: r, label: L1, label2: L2, alpha }) };
     const d1 = S2.describe(both.map(p => p[0])), d2 = S2.describe(both.map(p => p[1]));
-    return { kind, title: L1 + ' vs ' + L2 + ' (paired)', result: r, table: [['Measurement', 'n', 'Mean ± SD', 'Median (IQR)'], [L1, d1.n, stMSD(d1), stMIQR(d1)], [L2, d2.n, stMSD(d2), stMIQR(d2)], [r.test, stStatLine(r), '', '']], chart: { type: 'num', groups: [{ label: L1, values: both.map(p => p[0]) }, { label: L2, values: both.map(p => p[1]) }] }, draft: S2.draftResults({ kind, result: r, label: L1 + ' (first − second)', alpha }) };
+    return { kind, title: L1 + ' vs ' + L2 + ' (paired)', result: r, table: [['Measurement', 'n', 'Mean ± SD', 'Median (IQR)'], [L1, d1.n, stMSD(d1), stMIQR(d1)], [L2, d2.n, stMSD(d2), stMIQR(d2)], [r.test, stStatLine(r, alpha), '', '']], chart: { type: 'num', groups: [{ label: L1, values: both.map(p => p[0]) }, { label: L2, values: both.map(p => p[1]) }] }, draft: S2.draftResults({ kind, result: r, label: L1 + ' (first − second)', alpha }) };
   }
   throw new Error('Unknown test');
 }
 const ThesisDocs_sum = a => a.reduce((s, v) => s + v, 0);
-function stStatLine(r) { const df = r.df == null ? '' : Array.isArray(r.df) ? '(' + r.df.join(', ') + ')' : '(' + (Number.isInteger(r.df) ? r.df : r.df.toFixed(2)) + ')'; return (r.statName ? `${r.statName}${df} = ${isFinite(r.statistic) ? r.statistic.toFixed(2) : '∞'}, ` : '') + ThesisStats.fmtP(r.p); }
+function stStatLine(r, alpha) { const df = r.df == null ? '' : Array.isArray(r.df) ? '(' + r.df.join(', ') + ')' : '(' + (Number.isInteger(r.df) ? r.df : r.df.toFixed(2)) + ')'; return (r.statName ? `${r.statName}${df} = ${isFinite(r.statistic) ? r.statistic.toFixed(2) : '∞'}, ` : '') + ThesisStats.fmtP(r.p, alpha); }
 /* SVG charts (no library). Colours come from theme tokens via CSS classes. */
 function stChart(c) {
   const W = 320, H = 190, pad = 34;
@@ -276,7 +288,7 @@ ACT.strun = el => {
   if (!(alpha > 0 && alpha < 0.5)) return $('#st_aerr').textContent = 'α must be between 0 and 0.5';
   let a; try { a = stAnalyze(ThesisDocs.masterChart(form, SD().records), k, val('st_v1'), ST_NEED[k][1] ? val('st_v2') : null, alpha); } catch (e) { return $('#st_aerr').textContent = e.message; }
   a.formId = form.id; a.alpha = alpha; stLast = a; const r = a.result;
-  $('#st_res').innerHTML = `<div class="card stresult"><h3>${esc(a.title)}</h3><p><b>${esc(r.test)}</b>${r.p != null ? `<br><span class="big">${esc(stStatLine(r))}</span> ${r.p < alpha ? `<span class="badge green">significant at α = ${esc(alpha)}</span>` : `<span class="badge">not significant at α = ${esc(alpha)}</span>`}` : ''}</p>
+  $('#st_res').innerHTML = `<div class="card stresult"><h3>${esc(a.title)}</h3><p><b>${esc(r.test)}</b>${r.p != null ? `<br><span class="big">${esc(stStatLine(r, alpha))}</span> ${r.p < alpha ? `<span class="badge green">significant at α = ${esc(alpha)}</span>` : `<span class="badge">not significant at α = ${esc(alpha)}</span>`}` : ''}</p>
     ${(r.warnings || []).map(w => `<p class="stwarn">${esc(w)}</p>`).join('')}
     ${stChart(a.chart)}
     <div class="stscroll"><table class="atable sttable stwrap">${a.table.map((row, i) => `<tr>${row.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>
@@ -285,7 +297,7 @@ ACT.strun = el => {
 };
 ACT.stasave = () => {
   const a = stLast; if (!a) return; const r = a.result;
-  SD().analyses.push({ id: uid(), at: new Date().toISOString(), formId: a.formId, kind: a.kind, title: a.title, test: r.test, statLine: r.p != null ? stStatLine(r) : '', p: r.p, alpha: a.alpha, formula: r.formula || '', source: r.source || '', table: a.table, draft: a.draft.text, include: true });
+  SD().analyses.push({ id: uid(), at: new Date().toISOString(), formId: a.formId, kind: a.kind, title: a.title, test: r.test, statLine: r.p != null ? stStatLine(r, a.alpha) : '', p: r.p, alpha: a.alpha, formula: r.formula || '', source: r.source || '', table: a.table, draft: a.draft.text, include: true });
   Store.save(); toast('Saved to Results draft'); go('#/studio?t=draft');
 };
 

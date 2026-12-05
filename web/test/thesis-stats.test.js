@@ -7,6 +7,7 @@ const REF = require('./thesis-stats-ref.json');
 const D = REF.data, R = REF.ref, TB = REF.tables;
 let fails = 0, n = 0; const table = [];
 const out = (ok, name, e, g) => { n++; console.log((ok ? 'PASS ' : 'FAIL ') + name, '| scipy', e, '| ours', g); if (!ok) { fails++; process.exitCode = 1; } };
+const eq3 = (name, e, g) => out(JSON.stringify(e) === JSON.stringify(g), name, JSON.stringify(e), JSON.stringify(g));
 const close = (a, b, rel) => Math.abs(a - b) <= rel * Math.max(Math.abs(b), 1e-300) + 1e-14;
 function cmp(name, key, r, opt) {
   opt = opt || {}; const ref = R[key], rel = opt.rel || 1e-6;
@@ -45,8 +46,8 @@ out(JSON.stringify(ct.table) === '[[1,1],[1,2]]' && ct.n === 5, 'crosstab', '[[1
 for (const [a, b] of [['g1', 'g2'], ['tieA', 'tieB'], ['smallA', 'smallB']]) {
   cmp(`Student t ${a} vs ${b}`, `student_${a}_${b}`, S.tTestIndependent(D[a], D[b]));
   cmp(`Welch t ${a} vs ${b}`, `welch_${a}_${b}`, S.tTestIndependent(D[a], D[b], { welch: true }));
-  cmp(`Mann-Whitney ${a} vs ${b} (asymptotic, no CC)`, `mwu_${a}_${b}`, S.mannWhitney(D[a], D[b]));
-  cmp(`Mann-Whitney ${a} vs ${b} (asymptotic, CC)`, `mwucc_${a}_${b}`, S.mannWhitney(D[a], D[b], { continuity: true }));
+  cmp(`Mann-Whitney ${a} vs ${b} (asymptotic, no CC)`, `mwu_${a}_${b}`, S.mannWhitney(D[a], D[b], { method: 'asymptotic' }));
+  cmp(`Mann-Whitney ${a} vs ${b} (asymptotic, CC)`, `mwucc_${a}_${b}`, S.mannWhitney(D[a], D[b], { method: 'asymptotic', continuity: true }));
 }
 cmp('Mann-Whitney smallA vs smallB (exact)', 'mwuexact_smallA_smallB', S.mannWhitney(D.smallA, D.smallB, { method: 'exact' }));
 cmp('Mann-Whitney nt1 vs nt2 (exact, n 11/10)', 'mwuexact_nt1_nt2', S.mannWhitney(D.nt1, D.nt2, { method: 'exact' }));
@@ -57,8 +58,28 @@ out(/normal approximation/.test(S.mannWhitney(D.tieA, D.tieB, { method: 'exact' 
 cmp('Paired t pre vs post', 'paired_pre_post', S.tTestPaired(D.pre, D.post));
 cmp('Paired t x vs y', 'paired_x_y', S.tTestPaired(D.x, D.y));
 for (const zm of ['wilcox', 'pratt']) for (const cc of [0, 1])
-  cmp(`Wilcoxon pre vs post (${zm}, CC ${cc})`, `wilcoxon_${zm}_${cc}_pre_post`, S.wilcoxon(D.pre, D.post, { zeroMethod: zm, continuity: !!cc }));
-cmp('Wilcoxon x vs y (wilcox, no CC)', 'wilcoxon_wilcox_0_x_y', S.wilcoxon(D.x, D.y));
+  cmp(`Wilcoxon pre vs post (${zm}, CC ${cc})`, `wilcoxon_${zm}_${cc}_pre_post`, S.wilcoxon(D.pre, D.post, { zeroMethod: zm, continuity: !!cc, method: 'asymptotic' }));
+cmp('Wilcoxon x vs y (wilcox, no CC)', 'wilcoxon_wilcox_0_x_y', S.wilcoxon(D.x, D.y, { method: 'asymptotic' }));
+
+/* Default method choice = SciPy method='auto' (fix round 1, D2) */
+const d2 = S.mannWhitney(D.d2a, D.d2b);
+cmp('Mann-Whitney 3 vs 3 auto → exact (D2 example)', 'mwuauto_d2a_d2b', d2, { stat: r => Math.min(r.U1, r.U2) });
+out(d2.method === 'exact' && S.fmtP(d2.p) === 'p = 0.100' && /exact/.test(d2.test), 'D2: 10, 12.5, 11 vs 14, 13.5, 16.2 → exact p = 0.100', 'exact, p = 0.100', d2.method + ', ' + S.fmtP(d2.p));
+out(/Mann-Whitney U = 0\.0 \(exact\), p = 0\.100\. The difference was not statistically significant/.test(S.draftResults({ kind: 'mwu', result: d2, label: 'x', groupLabels: ['A', 'B'] }).text), 'D2: draft names the exact method', 'U = 0.0 (exact), p = 0.100', S.draftResults({ kind: 'mwu', result: d2, label: 'x', groupLabels: ['A', 'B'] }).text);
+cmp('Mann-Whitney smallA vs smallB auto → exact', 'mwuauto_smallA_smallB', S.mannWhitney(D.smallA, D.smallB), { stat: r => Math.min(r.U1, r.U2) });
+const mw58 = S.mannWhitney(D.smallA, D.g1);
+cmp('Mann-Whitney 5 vs 12 auto → exact (one group ≤ 8)', 'mwuauto_smallA_g1', mw58, { stat: r => r.U1 });
+out(S.mannWhitney(D.tieA, D.tieB).method === 'asymptotic' && /normal approximation/.test(S.mannWhitney(D.tieA, D.tieB).test), 'Mann-Whitney auto with ties → normal approximation, labelled', 'asymptotic', S.mannWhitney(D.tieA, D.tieB).test);
+const w1 = S.wilcoxon(D.w1, D.w2);
+cmp('Wilcoxon n=10 no ties auto → exact', 'wilcoxonauto_w1_w2', w1);
+out(w1.method === 'exact' && w1.z === null, 'Wilcoxon exact labelled, no z', 'exact', w1.method);
+cmp('Wilcoxon n=12 tied ranks auto → exact enumeration (SciPy permutation)', 'wilcoxonauto_x_y', S.wilcoxon(D.x, D.y));
+cmp('Wilcoxon n=30 no ties auto → exact', 'wilcoxonauto_w30', S.wilcoxon(D.w30a, D.w30b));
+out(S.wilcoxon(D.pre, D.post).method === 'asymptotic', 'Wilcoxon n=22 with ties/zeros → normal approximation', 'asymptotic', S.wilcoxon(D.pre, D.post).method);
+
+/* fmtP near alpha (D3) */
+eq3('fmtP keeps side of alpha', ['p = 0.0495', 'p = 0.050', 'p = 0.04996', 'p = 0.051', 'p = 0.00995', 'p < 0.001', 'p = 0.100'], [S.fmtP(0.0495), S.fmtP(0.0501), S.fmtP(0.04996), S.fmtP(0.0505), S.fmtP(0.00995, 0.01), S.fmtP(0.0004), S.fmtP(0.1)]);
+out(/p = 0\.0495\. The difference was statistically significant/.test(S.draftResults({ kind: 'ttest', result: Object.assign(S.tTestIndependent(D.g1, D.g2), { p: 0.0495 }), groupLabels: ['A', 'B'] }).text), 'draft: p = 0.0495 is shown with 4 decimals and called significant', 'p = 0.0495 … significant', '');
 
 /* ANOVA / Kruskal-Wallis */
 cmp('ANOVA g1/g2/g3', 'anova_g123', S.anova([D.g1, D.g2, D.g3]));

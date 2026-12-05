@@ -106,4 +106,15 @@ let res = ''; try { res = cp.execFileSync('python3', ['-c', py, file], { encodin
 out(/XML_OK 6/.test(res), '.docx unzips (CRC ok) and every part is well-formed XML', 'XML_OK 6', res.split('\n')[0]);
 if (/PYDOCX_MISSING/.test(res)) console.log('SKIP python-docx not installed');
 else out(/PYDOCX_OK/.test(res) && /1\. Introduction/.test(res), 'python-docx opens it; headings + tables present; escaped title round-trips', 'PYDOCX_OK', res.trim().split('\n').slice(1).join(' ').slice(0, 200));
+/* OOXML schema validation (element order etc.) with the docx skill's validator when available; otherwise a pPr order check. */
+const VAL = '/mnt/skills/public/docx/scripts/office/validate.py';
+if (fs.existsSync(VAL)) {
+  let v = ''; try { v = cp.execFileSync('python3', [VAL, '-v', file], { encoding: 'utf8', cwd: path.dirname(VAL) }); } catch (e) { v = 'ERR ' + (e.stdout || '') + (e.stderr || ''); }
+  out(!/FAILED|ERR /.test(v) && /Valid: 6/.test(v), 'OOXML schema validation (validate.py -v)', 'no FAILED, Valid: 6', (v.match(/FAILED[^\n]*\n[^\n]*\n[^\n]*/) || [v.match(/Valid: \d+/)?.[0]])[0]);
+} else {
+  const order = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'spacing', 'ind', 'jc', 'outlineLvl'];
+  const pyo = `import sys,zipfile,re\nz=zipfile.ZipFile(sys.argv[1]);o=${JSON.stringify(order)}\nbad=0\nfor n in ['word/document.xml','word/styles.xml']:\n  for p in re.findall(r'<w:pPr>(.*?)</w:pPr>', z.read(n).decode()):\n    t=[x for x in re.findall(r'<w:(\\w+)', p) if x in o]\n    bad+= t!=sorted(t,key=o.index)\nprint('BAD',bad)`;
+  const v = cp.execFileSync('python3', ['-c', pyo, file], { encoding: 'utf8' });
+  out(/BAD 0/.test(v), 'pPr child order follows ECMA-376 (validate.py not available)', 'BAD 0', v.trim());
+}
 console.log(`\n${n - fails}/${n} passed (docx at ${file})`);
