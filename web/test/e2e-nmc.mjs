@@ -99,6 +99,25 @@ await nav('#/nmc?s=acad');
 await ev(`$('#ac_type').value='Poster'; $('#ac_title').value='=cmd|calc'; $('#ac_fac').value='Dr Rao'; $('[data-act=nmcacadadd]').click()`); await sleep(300);
 chk('academic activity saved, eligibility ticked', await ev(`D.nmc.academics.length===1 && /poster, podium presentation or paper is recorded/.test($('main').textContent)`));
 
+// ---- Future dates are refused in code (max=today is only a hint) ----
+const fut = await ev(`addDays(today(),3)`), futM = await ev(`addDays(today().slice(0,7)+'-01',40).slice(0,7)`);
+await nav('#/nmc?s=acad');
+await ev(`$('#ac_date').value='${fut}'; $('#ac_title').value='Future seminar'; $('[data-act=nmcacadadd]').click()`); await sleep(300);
+chk('academics: future date refused', await ev(`D.nmc.academics.length===1 && /future/.test($('#toast').textContent)`));
+await nav('#/nmc?s=assess');
+await ev(`$('#as_date').value='${fut}'; $('#as_term').value='T9'; $('[data-act=nmcassessadd]').click()`); await sleep(300);
+chk('assessments: future date refused', await ev(`D.nmc.assessments.length===0`));
+await nav('#/nmc?s=att');
+await ev(`$('#at_month').value='${futM}'; $('#at_work').value='20'; $('#at_pres').value='20'; $('[data-act=nmcattadd]').click()`); await sleep(300);
+chk('attendance: future month refused', await ev(`D.nmc.attendance.length===1 && !D.nmc.attendance.some(r=>r.month==='${futM}')`));
+await nav('#/nmc?s=courses');
+await ev(`(()=>{const i=$('input[data-course="nmc-rm"][data-k=done]'); i.value='${fut}'; i.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(300);
+chk('course: future done date refused, old date kept', await ev(`D.nmc.courses['nmc-rm'].done==='2026-03-01' && $('input[data-course="nmc-rm"][data-k=done]').value==='2026-03-01'`));
+await nav('#/nmc?s=comp');
+const cid = await ev(`Object.keys(D.nmc.competencies)[0]`);
+await ev(`(()=>{const i=$('input[data-comp="${cid}"][data-k=date]'); i.value='${fut}'; i.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(300);
+chk('competency: future date refused', await ev(`D.nmc.competencies['${cid}'].date===today()`));
+
 // ---- Export ----
 await ev(`window.__dl=null; window.download=async(b,n)=>{ window.__dl={n, t: await b.text()} }`);
 await nav('#/nmc?s=export');

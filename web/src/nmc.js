@@ -29,6 +29,8 @@ const nmcRule = (reg, suffix) => reg.items.find(i => i.id.endsWith('-' + suffix)
 const nmcVerify = st => st === 'verify with curriculum' ? ' <span class="badge amber">verify with curriculum</span>' : '';
 const nmcRuleBox = it => it ? `<details class="nmcrule"><summary class="small muted">What the rule says</summary><p class="small">${esc(it.rule)}</p><p class="tiny muted">${esc(it.source)}${nmcVerify(it.status)}</p></details>` : '';
 const nmcN = () => nmcData(D, true);
+/* max="today" on inputs is only a hint (typed/pasted values bypass it), so every saved date is checked here too. */
+const nmcDateErr = v => nmcDay(v) == null ? 'Enter a valid date' : v > today() ? 'Date cannot be in the future' : '';
 const nmcStatusBadge = st => st === 'empty' ? '<span class="badge">empty</span>' : st === 'pending sign-off' ? '<span class="badge amber">pending sign-off</span>' : '<span class="badge green">signed · locked</span>';
 const nmcAttBadge = (pct, st) => pct == null ? '<span class="badge">no data</span>' : `<span class="badge ${st === 'ok' ? 'green' : st === 'below' ? 'red' : 'amber'}">${pct}%</span>`;
 const nmcBar = (n, of) => { const pc = of ? Math.min(100, Math.round(n / of * 100)) : 0; return `<span class="bar"><i style="width:${pc}%" class="${pc >= 100 ? 'ok' : ''}"></i></span>`; };
@@ -186,6 +188,7 @@ const nmcMonthLabel = m => nmcMonthOk(m) ? MON[+m.slice(5, 7) - 1] + ' ' + m.sli
 ACT.nmcattadd = () => {
   const month = val('at_month'), w = val('at_work'), p = val('at_pres'), l = val('at_leave') || '0';
   if (!nmcMonthOk(month)) return toast('Choose a month');
+  if (month > today().slice(0, 7)) return toast('Month cannot be in the future');
   if (!(+w > 0) || +w > 31) return toast('Working days must be 1 to 31');
   if (p === '' || !(+p >= 0) || +p > +w) return toast('Days present must be 0 to the working days');
   if (!(+l >= 0) || +l > 31) return toast('Leave days must be 0 to 31');
@@ -211,7 +214,7 @@ function nmcAcad(c) {
 }
 ACT.nmcacadadd = () => {
   const a = { id: uid(), date: val('ac_date'), type: val('ac_type'), title: val('ac_title'), faculty: val('ac_fac') };
-  if (nmcDay(a.date) == null) return toast('Enter a valid date'); if (!a.title) return toast('Enter a title');
+  const de = nmcDateErr(a.date); if (de) return toast(de); if (!a.title) return toast('Enter a title');
   nmcN().academics.push(a); Store.save(); toast('Activity added'); render();
 };
 
@@ -228,7 +231,7 @@ function nmcAssess(c) {
 }
 ACT.nmcassessadd = () => {
   const a = { id: uid(), date: val('as_date'), term: val('as_term'), type: val('as_type'), score: val('as_score'), assessor: val('as_by') };
-  if (nmcDay(a.date) == null) return toast('Enter a valid date');
+  const de = nmcDateErr(a.date); if (de) return toast(de);
   nmcN().assessments.push(a); Store.save(); toast('Assessment added'); render();
 };
 
@@ -280,7 +283,7 @@ function nmcOnChange(e) {
   }
   if (t.dataset.comp) {
     const n = nmcN(), id = t.dataset.comp, r = Object.assign({}, n.competencies[id] || {});
-    if (t.dataset.k === 'date' && t.value && nmcDay(t.value) == null) return toast('Enter a valid date');
+    if (t.dataset.k === 'date' && t.value && nmcDateErr(t.value)) { toast(nmcDateErr(t.value)); t.value = (n.competencies[id] || {}).date || ''; return; }
     r[t.dataset.k] = t.value;
     if (t.dataset.k === 'level' && t.value && !r.date) { r.date = today(); const di = $(`input[data-comp="${CSS.escape(id)}"][data-k="date"]`); if (di) di.value = r.date; }
     if (!r.level && !r.date) delete n.competencies[id]; else n.competencies[id] = r;
@@ -288,7 +291,7 @@ function nmcOnChange(e) {
   }
   if (t.dataset.course) {
     const n = nmcN(), id = t.dataset.course, r = Object.assign({}, n.courses[id] || {});
-    if (t.dataset.k === 'done' && t.value && nmcDay(t.value) == null) return toast('Enter a valid date');
+    if (t.dataset.k === 'done' && t.value && nmcDateErr(t.value)) { toast(nmcDateErr(t.value)); t.value = (n.courses[id] || {}).done || ''; return; }
     r[t.dataset.k] = t.value.trim();
     if (!r.done && !r.note) delete n.courses[id]; else n.courses[id] = r;
     Store.save(); if (t.dataset.k === 'done') render();
