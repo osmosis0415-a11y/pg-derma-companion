@@ -24,6 +24,8 @@ const nmcDay = s => {
   return Math.round(t / 864e5);
 };
 const nmcISO = n => new Date(n * 864e5).toISOString().slice(0, 10);
+/* Timestamp → the resident's LOCAL calendar date (IST), not UTC: 01:00 IST on 6 Dec stays 6 Dec */
+const nmcLocalDate = s => { if (!s) return ''; const d = new Date(s); if (isNaN(d)) return ''; return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 /* Weeks run Monday..Sunday. 1970-01-01 (day 0) was a Thursday. */
 const weekStartOf = iso => { const n = nmcDay(iso); return n == null ? null : nmcISO(n - ((n + 3) % 7)); };
 const nmcMonthOk = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
@@ -102,7 +104,7 @@ function nmcSections(db, ctx) {
   sec.push(['Weekly e-logbook', [['Week starting', 'Date', 'Procedure', 'Category', 'Role', 'Residency year', 'Supervisor', 'Signed off by', 'Sign-off date', 'Locked'],
     ...lb.map(e => [weekStartOf(e.date), e.date, e.proc || '', e.cat || '', e.role || '', e.year || '', e.supervisor || '', e.signedBy || '', e.signedAt || '', isLocked(e) ? 'Yes' : 'No'])]]);
   sec.push(['Supervisor sign-offs', [['Week starting', 'Signed off by', 'Sign-off date', 'Entries', 'Entered by resident on', 'Reopened on'],
-    ...n.signoffs.slice().sort((a, b) => String(a.week).localeCompare(String(b.week))).map(s => [s.week, s.by, s.on, (s.entries || []).length, (s.at || '').slice(0, 10), (s.reopened || '').slice(0, 10)])]]);
+    ...n.signoffs.slice().sort((a, b) => String(a.week).localeCompare(String(b.week))).map(s => [s.week, s.by, s.on, (s.entries || []).length, nmcLocalDate(s.at), nmcLocalDate(s.reopened)])]]);
   const comps = c.competencies || [];
   sec.push(['Competencies', [['ID', 'Domain', 'Competency', 'Curriculum level', 'Level reached', 'Date', 'Source status'],
     ...comps.map(k => { const r = n.competencies[k.id] || {}; return [k.id, k.domain || '', k.text, k.level || '', r.level || '', r.date || '', k.status || '']; })]]);
@@ -134,4 +136,4 @@ function nmcCSV(db, ctx) {
   return csvText(rows);
 }
 
-if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV };
+if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, nmcLocalDate, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV };

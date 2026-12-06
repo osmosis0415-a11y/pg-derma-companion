@@ -2,6 +2,13 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-06 — Correct dates for after-midnight work
+- **Dates no longer slip back a day between midnight and 5:30 am.** A few places worked out the date in UK time (UTC) instead of Indian time, so anything done in the early hours got yesterday's date. Fixed in:
+  - **Thesis:** patients auto-enrolled when you save Thesis setup now get the day they were registered as their enrolment date. Before, a patient registered at 1 am on 6 Dec was enrolled on 5 Dec, which shifted their follow-up visit dates and the Enrol_date column in the SPSS export. Patients already enrolled keep their dates, so check any you registered after midnight.
+  - **Batch chat:** messages sent after midnight now appear under today's date heading, not yesterday's.
+  - **NMC logbook export:** the "Entered by resident on" and "Reopened on" dates for supervisor sign-offs now show the Indian date.
+- **VASI:** a hand-unit value typed as a negative number is now treated as 0, and the total can't go over 100.
+
 ## 2026-12-02 — Admin dashboards and a cheaper Batch hub
 - **Admin → Analytics / Storage / Health** (admin only):
   - **Analytics:** approved / pending / rejected, sign-ups per week, by residency year, and batches with members and messages this week.

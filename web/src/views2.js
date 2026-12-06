@@ -332,7 +332,7 @@ ACT.tsave = () => {
   const vars = $$('.varrow').map(r => ({ name: $('.v_name', r).value.trim().replace(/[^A-Za-z0-9_]/g, '_'), label: $('.v_label', r).value.trim(), type: $('.v_type', r).value, options: $('.v_opts', r).value.trim(), scope: $('.v_scope', r).value })).filter(x => x.name);
   D.thesis = { title: val('t_title'), scale: val('t_scale'), weeks, groupA: val('t_ga'), groupB: val('t_gb'), blinding: val('t_blind'), vars };
   D.settings.sampleCase = +val('t_na') || 0; D.settings.sampleControl = +val('t_nb') || 0;
-  for (const p of D.patients) if (!p.arm && ((p.buckets || []).includes('Thesis Case') || (p.buckets || []).includes('Thesis Control'))) { p.arm = p.buckets.includes('Thesis Case') ? 'Case' : 'Control'; p.enrolled = (p.created || new Date().toISOString()).slice(0, 10); p.studyId = nextStudyId(); }
+  for (const p of D.patients) if (!p.arm && ((p.buckets || []).includes('Thesis Case') || (p.buckets || []).includes('Thesis Control'))) { p.arm = p.buckets.includes('Thesis Case') ? 'Case' : 'Control'; p.enrolled = p.created && !isNaN(new Date(p.created)) ? ymd(p.created) : today(); p.studyId = nextStudyId(); }
   Store.save(); toast('Thesis setup saved'); go('#/thesis');
 };
 function vThesis() {

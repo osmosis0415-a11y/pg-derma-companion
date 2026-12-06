@@ -385,7 +385,7 @@ function paintChatList(force, keepPos) {
   const me = Cloud.user?.uid; let day = '', prev = null;
   box.innerHTML = (Chat.more && Chat.msgs.length && Cloud.f.getDocs ? `<div class="chatday"><button type="button" class="linkbtn" data-act="chatolder">${Chat.loading ? 'Loading…' : 'Load older messages'}</button></div>` : '') + (Chat.msgs.length ? Chat.msgs.map(m => {
     const d = new Date(m.at), dk = d.toDateString(); let h = '';
-    if (dk !== day) { day = dk; prev = null; h += `<div class="chatday">${fmt(d.toISOString().slice(0, 10))}</div>`; }
+    if (dk !== day) { day = dk; prev = null; h += `<div class="chatday">${fmt(ymd(d))}</div>`; }
     const mine = m.uid === me, cont = prev && prev.uid === m.uid && m.at - prev.at < 5 * 60e3; prev = m;
     const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     return h + `<div class="msg${mine ? ' me' : ''}${cont ? ' cont' : ''}">${!mine && !cont ? `<b>${esc(m.name || 'Member')}</b>` : ''}<p>${esc(m.text).replace(/\n/g, '<br>')}</p><small>${t}${mine || bAdmin() ? ` · <button type="button" class="linkbtn" data-act="chatdel" data-id="${esc(m.id)}">delete</button>` : ''}</small></div>`;

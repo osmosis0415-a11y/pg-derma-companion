@@ -81,4 +81,12 @@ eq('csv logbook row carries sign-off', true, csv.includes('2026-11-30,2026-11-30
 eq('csv starts with BOM for Excel', 0xfeff, csv.charCodeAt(0));
 eq('works on a vault without D.nmc', true, nmcCSV({ logbook: [] }, {}).includes('WEEKLY E-LOGBOOK'));
 
+/* Sign-off timestamps export as the LOCAL date (IST), not UTC: 01:00 local on 6 Dec must stay 6 Dec */
+const early = new Date(2026, 11, 6, 1, 0).toISOString();
+eq('nmcLocalDate keeps local day after midnight', '2026-12-06', N.nmcLocalDate(early));
+eq('nmcLocalDate empty / bad input', ['', ''], [N.nmcLocalDate(''), N.nmcLocalDate('nope')]);
+const dbE = { logbook: [], nmc: { signoffs: [{ id: 'e', week: '2026-11-30', by: 'Dr K', on: '2026-12-06', entries: [], at: early, reopened: early }] } };
+const soRow = nmcSections(dbE, {}).find(s => s[0] === 'Supervisor sign-offs')[1][1];
+eq('sign-off export uses local dates', ['2026-12-06', '2026-12-06'], [soRow[4], soRow[5]]);
+
 console.log(fails ? fails + ' FAILED' : 'all passed');

@@ -59,7 +59,7 @@ const SCORES = {
   full:'Vitiligo Area Scoring Index', max:100,
   regions:[['hands','Hands'],['ue','Upper extremities (excl. hands)'],['trunk','Trunk'],['le','Lower extremities (excl. feet)'],['feet','Feet'],['hn','Head & neck']],
   depig:[['100','100% (no pigment)'],['90','90% (specks)'],['75','75%'],['50','50%'],['25','25%'],['10','10% (specks of depigmentation)'],['0','0%']],
-  calc(v){ let t=0; for(const [k] of this.regions){ const r=v[k]||{}; t+=n(r.hu)*n(r.dp)/100; } return Math.round(t*100)/100; },
+  calc(v){ let t=0; for(const [k] of this.regions){ const r=v[k]||{}; t+=Math.max(0,n(r.hu))*n(r.dp)/100; } return Math.min(100,Math.round(t*100)/100); },
   band(t){ return ''; }
  },
  GAGS: {

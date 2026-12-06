@@ -54,6 +54,12 @@ await ev(`ACT.bleave=ACT.bleave; window.__dlgDefault=true; ACT.bleave()`); await
 await ev(`location.hash='#/batch?join=${code}'`); await sleep(400); chk('code prefilled', (await ev(`$('#b_code').value`))===code);
 await ev(`ACT.bjoin()`); await sleep(400); chk('rejoined', await ev(`D.batch && D.batch.id==='${code}'`));
 await ev(`$('#b_code')||1`);
+// chat day header is the LOCAL (IST) day: a message at 01:00 IST on 6 Dec is headed "6 Dec 2026", not 5 Dec (UTC)
+await send('Emulation.setTimezoneOverride',{timezoneId:'Asia/Kolkata'});
+await ev(`location.hash='#/batch?t=chat'`); await sleep(400);
+await ev(`Chat.msgs=[{id:'m1',uid:'u2',name:'Batchmate',text:'hi',at:new Date(2026,11,6,1,0).getTime()}]; Chat.more=false; paintChatList(true)`);
+chk('chat day header uses local date', (await ev(`($('#chatlist .chatday')||{}).textContent`))==='6 Dec 2026');
+await send('Emulation.setTimezoneOverride',{timezoneId:''});
 // bad code
 await ev(`D.batch=null; location.hash='#/batch'`); await sleep(400); await ev(`$('#b_code').value='DVL-ZZZZ-ZZZZ';ACT.bjoin()`); await sleep(300); chk('bad code rejected', await ev(`D.batch===null`));
 // setup screen when no config
