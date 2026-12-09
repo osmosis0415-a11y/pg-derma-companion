@@ -76,6 +76,12 @@ chk('enter does not reload', await ev(`window.__mark===1 && !!D`));
 // thesis auto-enrol: patient with bucket before thesis exists (simulate)
 await ev(`D.patients.push({id:'pz',uhid:'Z9',buckets:['Thesis Control'],created:'2026-11-01T00:00:00Z'}); location.hash='#/thesis-setup'`); await sleep(300); await ev(`ACT.tsave()`); await sleep(300);
 chk('auto-enrol control', await ev(`P('pz').arm==='Control' && P('pz').studyId==='T002'`));
+// auto-enrol date is the LOCAL (IST) day: registered 01:00 IST on 6 Dec → enrolled 6 Dec, not 5 Dec (UTC)
+await send('Emulation.setTimezoneOverride',{timezoneId:'Asia/Kolkata'});
+await ev(`D.patients.push({id:'pz2',uhid:'Z10',buckets:['Thesis Case'],created:new Date(2026,11,6,1,0).toISOString()}); location.hash='#/thesis-setup'`); await sleep(300); await ev(`ACT.tsave()`); await sleep(300);
+chk('auto-enrol uses local date (IST)', await ev(`P('pz2').enrolled==='2026-12-06'`));
+await ev(`D.patients=D.patients.filter(p=>p.id!=='pz2'); Store.save()`);
+await send('Emulation.setTimezoneOverride',{timezoneId:''});
 // WA template save keeps placeholders
 const pid = await ev(`D.patients.find(p=>p.uhid==='2026-1001').id`);
 await ev(`location.hash='#/wa/${pid}?t=followup&l=en'`); await sleep(300);

@@ -42,3 +42,6 @@ eq('BZP 20 kg',"1 MU",drugDose({kg:[0.05,0.05],per:'MU/kg (child)',max:2.4},20).
 eq('BZP 60 kg capped',"2.4 MU",drugDose({kg:[0.05,0.05],per:'MU/kg (child)',max:2.4},60).text);
 eq('custom drug no per',"20–40 mg",drugDose({kg:[1,2],max:null},20).text);
 eq('no weight',null,drugDose(mtx,0));eq('no kg',null,drugDose({kg:null},60));
+/* VASI: a negative hand-unit entry can't pull the score below 0; total capped at 100 */
+a('VASI negative hu ignored',1,SCORES.VASI.calc({hands:{hu:-5,dp:100},trunk:{hu:1,dp:100}}));
+a('VASI capped 100',100,SCORES.VASI.calc({trunk:{hu:80,dp:100},le:{hu:40,dp:100}}));
