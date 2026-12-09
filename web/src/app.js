@@ -7,7 +7,7 @@ const ROUTES = [
   [/^cam\/([\w-]+)$/, vCam, 'vault', ['id']], [/^vault$/, vVault, 'vault'], [/^photo\/([\w-]+)$/, vPhoto, 'vault', ['id']],
   [/^deid\/([\w-]+)$/, vDeid, 'vault', ['id']], [/^compare\/([\w-]+)$/, vCompare, 'vault', ['id']],
   [/^inv$/, vInv, 'more'], [/^cal$/, vCal, 'more'], [/^logbook$/, vLogbook, 'more'], [/^logadd$/, vLogAdd, 'more'], [/^targets$/, vTargets, 'more'],
-  [/^thesis$/, vThesis, 'more'], [/^thesis-setup$/, vThesisSetup, 'more'], [/^analytics$/, vAnalytics, 'more'],
+  [/^thesis$/, vThesis, 'more'], [/^studio$/, vStudio, 'more'], [/^thesis-setup$/, vThesisSetup, 'more'], [/^analytics$/, vAnalytics, 'more'],
   [/^formulary$/, vFormulary, 'more'], [/^checklists$/, vChecklists, 'more'], [/^more$/, vMore, 'more'], [/^settings$/, vSettings, 'more'], [/^nmc$/, vNMC, 'more'], [/^batch$/, vBatch, 'community'], [/^admin$/, vAdmin, 'more'], [/^study$/, vStudy, 'study'], [/^feed$/, vFeed, 'study'], [/^community$/, vCommunity, 'community'], [/^notifs$/, vNotifs, 'community'], [/^dms$/, vDMs, 'community'], [/^dm\/([\w-]+)$/, vDM, 'community', ['id']], [/^story-new$/, vStoryNew, 'community'], [/^people$/, vPeople, 'community'], [/^flist\/([\w-]+)$/, vFList, 'community', ['id']], [/^compose$/, vCompose, 'community'], [/^post\/([\w-]+)$/, vPost, 'community', ['id']], [/^u\/([\w-]+)$/, vUser, 'community', ['id']], [/^study-run$/, vStudyRun, 'study'], [/^study-set$/, vStudySet, 'study'], [/^journal$/, vJournal, 'study']
 ];
 function render() {
@@ -86,7 +86,7 @@ async function showLock() {
 async function lockApp(skipFlush) {
   if (skipFlush !== true) await Store.flush().catch(() => {});
   closeSheet(); await Session.clear(); Sync.stop(); Sync.set('off'); Calls.stop(); Comm.stop(); Social.stop();
-  stopCam(); Cloud.stop(); D = null; Vault.key = null;
+  stopCam(); Cloud.stop(); if (typeof stReset === 'function') stReset(); D = null; Vault.key = null;
   for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear();
   $('#main').innerHTML = ''; showLock();
 }

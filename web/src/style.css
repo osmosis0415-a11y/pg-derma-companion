@@ -734,3 +734,24 @@ body.deck-micro .fhint,body.deck-micro .fhint2{color:var(--dk-mut)}
 .hbars{display:grid;gap:6px;margin:6px 0}.hb{display:grid;grid-template-columns:minmax(70px,34%) 1fr auto;align-items:center;gap:8px;font-size:13px}.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:10px;border-radius:5px;background:var(--acc)}.hb b{font-size:12px}
 .gauge{margin:10px 0}.gbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0}.gbar i{display:block;height:100%;background:var(--green)}.g-warn .gbar i{background:var(--amber)}.g-bad .gbar i{background:var(--red)}
 .atable{width:100%;border-collapse:collapse;font-size:13px}.atable td,.atable th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}.atable th{color:var(--mut);font-weight:600}.atable td+td,.atable th+th{text-align:right;white-space:nowrap}
+/* ===== Thesis Studio (beta) ===== */
+.sttabs{position:sticky;top:56px;z-index:6;background:var(--bg);margin:0 -12px 8px;padding:6px 12px}
+.sttabs a.chip,#st_tests a.chip{text-decoration:none}
+.stscroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.sttable td,.sttable th{white-space:nowrap}.sttable td+td,.sttable th+th{text-align:left}
+.stf{margin-top:4px}.stf .err:empty,#st_err:empty,#st_aerr:empty,#sf_err:empty,#rf_err:empty,#st_xerr:empty{display:none}
+.stscore{margin:10px 0}.stscore:empty{display:none}
+.stchart{width:100%;max-width:520px;height:auto;display:block;margin:8px 0}
+.stchart .stax{stroke:var(--line);stroke-width:1}.stchart text{font-size:9.5px;fill:var(--ink)}.stchart .stx{text-anchor:middle;fill:var(--mut)}.stchart .sty{fill:var(--mut)}.stchart .stv{text-anchor:middle;font-size:8.5px}
+.stchart .s0,.stlegend .s0{fill:var(--acc);background:var(--acc)}.stchart .s1,.stlegend .s1{fill:var(--acc2);background:var(--acc2)}.stchart .s2,.stlegend .s2{fill:var(--amber);background:var(--amber)}.stchart .s3,.stlegend .s3{fill:var(--mut);background:var(--mut)}
+.stchart .stdot{fill:var(--acc);fill-opacity:.45}.stchart .stmean{fill:var(--acc2)}.stchart .stsd{stroke:var(--acc2);stroke-width:2}
+.stlegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.stlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.stdraft{background:var(--bg);border-radius:10px;padding:10px;border:1px dashed var(--line)}
+.stref{word-break:break-word;font-size:13px}.stch{border-top:1px solid var(--line);padding:8px 0}.stch summary{cursor:pointer}.stdl{border-bottom:1px solid var(--line);padding:6px 0 10px}
+.stpaper table{width:100%;border-collapse:collapse;font-size:13px}.stpaper td,.stpaper th{border:1px solid var(--line);padding:4px;text-align:left;vertical-align:top}.stpaper h1{font-size:17px}
+@media print{#print .thesisprint{font:12pt/1.5 "Times New Roman",serif}#print .thesisprint h1{font-size:15pt;text-align:center;text-transform:uppercase}#print .thesisprint h1.ttl{text-transform:none;font-size:18pt;margin-top:120px}#print .thesisprint .pb,#print .thesisprint h1.pb{page-break-before:always}#print .thesisprint .c{text-align:center}#print .thesisprint p{text-align:justify}}
+.stwarn{background:#fdf0d5;color:#8a4b00;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;margin:6px 0}.stwarn.red{background:#fde2e2;color:#9b1c1c}
+.sttable.stwrap td,.sttable.stwrap th{white-space:normal;min-width:72px}
+.stpaper td,.stpaper th{overflow-wrap:anywhere;word-break:break-word}.stpaper td:first-child{min-width:64px}
+.stf label,.stf .tag,#stentry h3,#stbody .li b,#stbody .li small{overflow-wrap:anywhere;word-break:break-word}
+.stf .chip,#stentry .chip{white-space:normal;text-align:left;max-width:100%;height:auto}
