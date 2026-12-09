@@ -23,5 +23,10 @@ ok('every calculator has a source', Object.values(m.calculators).every(c => type
 ok('every diagnosis has icd10', m.diagnoses.every(d => typeof d.icd10 === 'string'));
 let msg = ''; try { g('registerDept({id:"x",name:"X",kind:"clinical",regulator:"NMC",degree:"MD",diagnoses:[],investigations:[],formulary:[],scores:[],procedures:[],competencies:[],thesisScales:[],templates:[],workflows:[],calculators:{bad:{}}})'); } catch (e) { msg = e.message; }
 ok('registry rejects a broken calculator', /calculators\.bad/.test(msg), msg);
+const C = m.calculators;
+ok('GCS missing motor is Incomplete', /Incomplete/.test(C.GCS.band(C.GCS.calc({e:4,v:5}), {e:4,v:5})));
+ok('GCS full 15 is Mild', /Mild/.test(C.GCS.band(15, {e:4,v:5,m:6})));
+ok('MELD-Na negative sodium treated as missing', C.MELDNa.calc({bili:4,inr:2,cr:2,na:-5}) === C.MELDNa.calc({bili:4,inr:2,cr:2}), C.MELDNa.calc({bili:4,inr:2,cr:2,na:-5}));
+ok('MELD-Na worked example 29', C.MELDNa.calc({bili:4,inr:2,cr:2,na:130}) === 29, C.MELDNa.calc({bili:4,inr:2,cr:2,na:130}));
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('ALL PASS');

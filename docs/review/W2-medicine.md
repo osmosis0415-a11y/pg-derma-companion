@@ -167,7 +167,7 @@ Worked: MELD(i) 26, Na 130 → 26 + 9.24 − 6.01 = 29.23 → **29**.
 Source: Kim WR, N Engl J Med 2008;359:1018, PMID 18768945.
 
 ### Glasgow Coma Scale
-Eye 1–4, Verbal 1–5, Motor 1–6. Total 3–15. Bands (head-injury convention): **3–8 severe, 9–12 moderate, 13–15 mild**. A total below 3 means a component is missing and shows "Incomplete". Source: Teasdale G, Jennett B, Lancet 1974;2:81, PMID 4136544.
+Eye 1–4, Verbal 1–5, Motor 1–6. Total 3–15. Bands (head-injury convention): **3–8 severe, 9–12 moderate, 13–15 mild**. If any of the three components is not scored, the app shows "Incomplete" instead of a band. Source: Teasdale G, Jennett B, Lancet 1974;2:81, PMID 4136544.
 
 ### NIH Stroke Scale (15 items, 0–42)
 | Item | Range |

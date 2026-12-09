@@ -140,7 +140,7 @@ const MED_CALC = (() => {
       v = v || {};
       const m = meldI(v);
       if (m <= 11) return m;
-      const naRaw = num(v.na), na = Math.max(125, Math.min(137, naRaw || 137)); /* missing Na → 137 (no adjustment) */
+      const naRaw = num(v.na), na = Math.max(125, Math.min(137, naRaw >= 100 ? naRaw : 137)); /* missing or implausible Na (<100) → 137 (no adjustment) */
       const d = 137 - na;
       return Math.min(40, Math.round(m + 1.32 * d - 0.033 * m * d));
     },
@@ -156,7 +156,7 @@ const MED_CALC = (() => {
       { key: 'm', label: 'Motor', type: 'select', options: [['6', '6 Obeys commands'], ['5', '5 Localising'], ['4', '4 Normal flexion'], ['3', '3 Abnormal flexion'], ['2', '2 Extension'], ['1', '1 None']] }
     ],
     calc(v) { v = v || {}; return clampInt(v.e, 0, 4) + clampInt(v.v, 0, 5) + clampInt(v.m, 0, 6); },
-    band(t) { return t < 3 ? 'Incomplete: score all three components' : t <= 8 ? 'Severe (3–8)' : t <= 12 ? 'Moderate (9–12)' : 'Mild (13–15)'; },
+    band(t, v) { const miss = v && ['e', 'v', 'm'].some(k => clampInt(v[k], 0, 6) < 1); return miss || t < 3 ? 'Incomplete: score all three components' : t <= 8 ? 'Severe (3–8)' : t <= 12 ? 'Moderate (9–12)' : 'Mild (13–15)'; },
     src: 'Teasdale G, Jennett B. Lancet 1974;2(7872):81-4, PMID 4136544. Severity bands are the conventional head-injury bands.'
   };
 
