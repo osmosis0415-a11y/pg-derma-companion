@@ -26,6 +26,10 @@ function validateDept(p) {
     if (typeof s !== 'string') bad('scores[' + i + '] must be a score id');
     if (typeof SCORES !== 'undefined' && !SCORES[s]) bad('scores[' + i + '] "' + s + '" is not in the SCORES engine');
   });
+  if (p.calculators !== undefined) {
+    if (!p.calculators || typeof p.calculators !== 'object' || Array.isArray(p.calculators)) bad('calculators must be an object of {id: calculator}');
+    for (const [k, c] of Object.entries(p.calculators)) if (!c || typeof c.calc !== 'function' || !Array.isArray(c.inputs)) bad('calculators.' + k + ' needs calc() and inputs[]');
+  }
   if (DEPTS[p.id]) bad('duplicate id, already registered');
 }
 

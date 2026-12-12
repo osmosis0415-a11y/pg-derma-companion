@@ -232,7 +232,13 @@ ACT.notify = async () => { if (!('Notification' in window)) return toast('Notifi
 function checkNotify(force) { if (!('Notification' in window) || Notification.permission !== 'granted' || !D) return; const key = 'n' + today(); if (!force && D.settings.lastNotify === key) return; const n = dueItems(0).length; if (n) { const body = n + ' item(s) due today'; (navigator.serviceWorker?.ready || Promise.reject()).then(r => r.showNotification('PG Derma', { body, icon: 'icon-192.png' })).catch(() => { try { new Notification('PG Derma', { body }); } catch (e) {} }); } D.settings.lastNotify = key; Store.save(); }
 
 /* ---------- NMC LOGBOOK ---------- */
-const procTarget = name => +(D.settings.procTargets[name] ?? (PROCEDURES.find(p => p[0] === name) || [, , 0])[2]);
+/* Logbook procedure list: Dermatology uses PROCEDURES (unchanged); a Beta department pack with its own list
+   (e.g. Medicine) supplies [name, category, target] rows and optional procedureMeta (expected P/A/O role). */
+const logPack = () => { const id = activeDept(), pk = id !== DEFAULT_DEPT ? getDept(id) : null; return pk && Array.isArray(pk.procedures) && pk.procedures.length ? pk : null; };
+const logProcs = () => (logPack() || {}).procedures || PROCEDURES;
+const LOG_ROLE = { P: 'Performed', A: 'Assisted', O: 'Observed' };
+const logRoleHint = name => { const pk = logPack(), m = pk && pk.procedureMeta && pk.procedureMeta[name]; return m && LOG_ROLE[m.role] ? 'Expected role for this procedure: ' + LOG_ROLE[m.role] + (m.nmcLevel ? ' (' + m.nmcLevel + ')' : '') : ''; };
+const procTarget = name => +(D.settings.procTargets[name] ?? (logProcs().find(p => p[0] === name) || [, , 0])[2]);
 function vLogbook() {
   setTitle('NMC E-Logbook', false, `<a class="icon" href="#/logadd">＋</a>`);
   const yr = ROUTE.q.y || '', role = ROUTE.q.r || '', cat = ROUTE.q.c || '';
@@ -241,7 +247,7 @@ function vLogbook() {
   const cnt = y => D.logbook.filter(l => l.year === y).length;
   main().innerHTML = `<div class="stats">${['JR1', 'JR2', 'JR3'].map(y => `<a href="${qs({ y: yr === y ? '' : y })}" class="stat${yr === y ? ' on' : ''}"><b>${cnt(y)}</b><small>${y}</small></a>`).join('')}</div>
   ${chips('lr', [['', 'All roles'], ...ROLES.map(r => [r, r])], role)}
-  <div class="chips scroll">${[['', 'All categories'], ...[...new Set(PROCEDURES.map(p => p[1]))].map(c => [c, c])].map(([k, l]) => `<a class="chip${k === cat ? ' on' : ''}" href="${qs({ c: k })}">${l}</a>`).join('')}</div>
+  <div class="chips scroll">${[['', 'All categories'], ...[...new Set(logProcs().map(p => p[1]))].map(c => [c, c])].map(([k, l]) => `<a class="chip${k === cat ? ' on' : ''}" href="${qs({ c: k })}">${esc(l)}</a>`).join('')}</div>
   <div class="btnrow wrap"><button class="btn sm" data-act="logxlsx">⬇ Excel</button><button class="btn sm ghost" data-act="logpdf">🖨 PDF (print)</button><a class="btn sm ghost" href="#/targets">🎯 Targets</a></div>
   <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${l.id}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}${isLocked(l) ? ' · signed (locked)' : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
   $('[data-group="lr"]').addEventListener('click', () => setTimeout(() => go(qs({ r: getChips('lr') }))));
@@ -252,18 +258,20 @@ function vLogAdd() {
   if (ex && isLocked(ex)) { setTitle('Signed entry'); main().innerHTML = `<div class="card"><p class="warn">Signed by ${esc(ex.signedBy)} on ${fmt(ex.signedAt)}. Signed entries are locked and cannot be edited or deleted.</p><p><b>${esc(ex.proc)}</b></p><p class="small">${fmt(ex.date)} · ${esc(ex.role)} · ${esc(ex.year)}${ex.supervisor ? ' · ' + esc(ex.supervisor) : ''}</p></div>`; return; }
   setTitle(ex ? 'Edit entry' : 'Log procedure');
   const recent = [...new Set(D.logbook.slice(-30).map(l => l.proc))].slice(-8);
+  const PL = logProcs();
   main().innerHTML = `<div class="form card">
   ${p ? `<p class="small"><b>${esc(ptLabel(p))}</b>${v ? ' · ' + esc(v.label) : ''}</p>` : `<label>Patient UHID (optional)<input id="l_uhid" list="uhids3" value=""><datalist id="uhids3">${D.patients.map(x => `<option value="${esc(x.uhid)}">`).join('')}</datalist></label>`}
   ${recent.length ? `<label>Recent</label><div class="chips">${recent.map(r => `<button type="button" class="chip" data-act="lpick" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
-  <label>Procedure<select id="l_proc">${[...new Set(PROCEDURES.map(p => p[1]))].map(c => `<optgroup label="${c}">${PROCEDURES.filter(p => p[1] === c).map(p => `<option${ex?.proc === p[0] ? ' selected' : ''}>${esc(p[0])}</option>`).join('')}</optgroup>`).join('')}<option value="__other"${ex && !PROCEDURES.some(p => p[0] === ex.proc) ? ' selected' : ''}>Other…</option></select></label>
-  <input id="l_other" placeholder="Procedure name" value="${ex && !PROCEDURES.some(p => p[0] === ex.proc) ? esc(ex.proc) : ''}" ${ex && !PROCEDURES.some(p => p[0] === ex.proc) ? '' : 'hidden'}>
-  <label>Role${chips('l_role', ROLES, ex?.role || 'Performed')}</label>
+  <label>Procedure<select id="l_proc">${[...new Set(PL.map(p => p[1]))].map(c => `<optgroup label="${esc(c)}">${PL.filter(p => p[1] === c).map(p => `<option${ex?.proc === p[0] ? ' selected' : ''}>${esc(p[0])}</option>`).join('')}</optgroup>`).join('')}<option value="__other"${ex && !PL.some(p => p[0] === ex.proc) ? ' selected' : ''}>Other…</option></select></label>
+  <input id="l_other" placeholder="Procedure name" value="${ex && !PL.some(p => p[0] === ex.proc) ? esc(ex.proc) : ''}" ${ex && !PL.some(p => p[0] === ex.proc) ? '' : 'hidden'}>
+  <label>Role${chips('l_role', ROLES, ex?.role || 'Performed')}</label>${logPack() ? '<p class="small muted" id="l_rolehint"></p>' : ''}
   <div class="grid2"><label>Date<input id="l_date" type="date" value="${esc(ex?.date || v?.date || today())}"></label><label>Residency year<select id="l_year">${optList(['JR1', 'JR2', 'JR3'], ex?.year || residencyYear(ex?.date || today()))}</select></label></div>
   <label>Indication / diagnosis<input id="l_ind" value="${esc(ex?.indication || (v?.dx || []).join(', '))}"></label>
   <div class="grid2"><label>Site<input id="l_site" value="${esc(ex?.site || '')}"></label><label>Supervisor<input id="l_sup" value="${esc(ex?.supervisor || D.settings.lastSup || '')}"></label></div>
   <label>Notes / complications<input id="l_notes" value="${esc(ex?.notes || '')}"></label>
   <div class="actions">${ex ? `<button class="btn ghost danger" data-act="logdel" data-id="${ex.id}">Delete</button>` : ''}<button class="btn" data-act="logsave" data-id="${ex?.id || ''}" data-vid="${v?.id || ''}" data-pid="${p?.id || ''}">Save</button></div></div>`;
-  $('#l_proc').onchange = e => $('#l_other').hidden = e.target.value !== '__other';
+  const hint = () => { const h = $('#l_rolehint'); if (h) h.textContent = logRoleHint($('#l_proc').value); };
+  $('#l_proc').onchange = e => { $('#l_other').hidden = e.target.value !== '__other'; hint(); }; hint();
   $('#l_date').onchange = e => $('#l_year').value = residencyYear(e.target.value);
 }
 ACT.lpick = el => { const s = $('#l_proc'), v = el.dataset.v; if ([...s.options].some(o => o.value === v)) { s.value = v; $('#l_other').hidden = true; } else { s.value = '__other'; $('#l_other').hidden = false; $('#l_other').value = v; } };
@@ -272,7 +280,7 @@ ACT.logsave = el => {
   let pid = el.dataset.pid || null;
   if (!pid && val('l_uhid')) { const p = D.patients.find(x => x.uhid.toLowerCase() === val('l_uhid').toLowerCase()); if (p) pid = p.id; }
   const proc = val('l_proc') === '__other' ? val('l_other') : val('l_proc'); if (!proc) return toast('Choose a procedure');
-  const data = { proc, cat: (PROCEDURES.find(p => p[0] === proc) || [, 'Other'])[1], role: getChips('l_role'), date: val('l_date'), year: val('l_year'), indication: val('l_ind'), site: val('l_site'), supervisor: val('l_sup'), notes: val('l_notes'), pid, vid: el.dataset.vid || null };
+  const data = { proc, cat: (logProcs().find(p => p[0] === proc) || [, 'Other'])[1], role: getChips('l_role'), date: val('l_date'), year: val('l_year'), indication: val('l_ind'), site: val('l_site'), supervisor: val('l_sup'), notes: val('l_notes'), pid, vid: el.dataset.vid || null };
   D.settings.lastSup = data.supervisor;
   if (el.dataset.id) Object.assign(D.logbook.find(l => l.id === el.dataset.id), data); else D.logbook.push(Object.assign({ id: uid() }, data));
   Store.save(); toast('Logged'); history.back();
@@ -281,7 +289,7 @@ ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.
 function vTargets() {
   setTitle('Logbook targets');
   main().innerHTML = `<p class="small muted">Defaults are placeholders. Set these to your department's / university's minimum requirements for the full residency.</p>
-  <div class="form card">${[...new Set(PROCEDURES.map(p => p[1]))].map(c => `<fieldset><legend>${c}</legend>${PROCEDURES.filter(p => p[1] === c).map(p => `<label class="row between">${esc(p[0])}<input class="tgt" data-p="${esc(p[0])}" type="number" min="0" value="${procTarget(p[0])}" style="width:80px"></label>`).join('')}</fieldset>`).join('')}
+  <div class="form card">${[...new Set(logProcs().map(p => p[1]))].map(c => `<fieldset><legend>${esc(c)}</legend>${logProcs().filter(p => p[1] === c).map(p => `<label class="row between">${esc(p[0])}<input class="tgt" data-p="${esc(p[0])}" type="number" min="0" value="${procTarget(p[0])}" style="width:80px"></label>`).join('')}</fieldset>`).join('')}
   <button class="btn" data-act="tgtsave">Save targets</button></div>`;
 }
 ACT.tgtsave = () => { $$('.tgt').forEach(e => D.settings.procTargets[e.dataset.p] = +e.value); Store.save(); toast('Targets saved'); history.back(); };
@@ -292,16 +300,17 @@ function logRows() {
 }
 function logSummary() {
   const rows = [['Procedure', 'Category', 'Target', ...['JR1', 'JR2', 'JR3'].flatMap(y => [y + ' P', y + ' A', y + ' O']), 'Total performed', '% of target']];
-  const names = [...new Set([...PROCEDURES.map(p => p[0]), ...D.logbook.map(l => l.proc)])];
+  const names = [...new Set([...logProcs().map(p => p[0]), ...D.logbook.map(l => l.proc)])];
   for (const nm of names) { const L = D.logbook.filter(l => l.proc === nm); if (!L.length && !procTarget(nm)) continue; const perf = L.filter(l => l.role === 'Performed').length, t = procTarget(nm);
-    rows.push([nm, (PROCEDURES.find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
+    rows.push([nm, (logProcs().find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
   return rows;
 }
 ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows()], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx');
 ACT.logpdf = () => {
   const s = D.settings;
-  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th><th>UHID</th><th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td><td>${esc(P(l.pid)?.uhid || '')}</td><td>${esc(l.indication || '')}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>HOD, DVL</span></div>` : ''; };
-  $('#print').innerHTML = `<h1>PG Procedure Logbook — MD Dermatology, Venereology & Leprosy</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th><th>UHID</th><th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td><td>${esc(P(l.pid)?.uhid || '')}</td><td>${esc(l.indication || '')}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>${pk ? 'Head of Department' : 'HOD, DVL'}</span></div>` : ''; };
+  const pk = logPack();
+  $('#print').innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
   window.print();
 };
 
@@ -388,7 +397,7 @@ function vAnalytics() {
   setTitle('Analytics', false);
   const yr = ROUTE.q.y || residencyYear(new Date());
   const L = D.logbook.filter(l => l.year === yr && l.role === 'Performed');
-  const procs = PROCEDURES.map(p => [p[0], L.filter(l => l.proc === p[0]).length, Math.ceil(procTarget(p[0]) / 3)]).filter(x => x[1] || x[2]).sort((a, b) => b[1] / Math.max(1, b[2]) - a[1] / Math.max(1, a[2]));
+  const procs = logProcs().map(p => [p[0], L.filter(l => l.proc === p[0]).length, Math.ceil(procTarget(p[0]) / 3)]).filter(x => x[1] || x[2]).sort((a, b) => b[1] / Math.max(1, b[2]) - a[1] / Math.max(1, a[2]));
   const mix = { D: 0, V: 0, L: 0, A: 0 }; for (const v of D.visits) for (const d of (v.dx || [])) mix[dxCategory(d)]++;
   const tot = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
   const colors = { D: 'var(--acc)', V: '#db2777', L: '#d97706', A: '#7c3aed' };
@@ -438,14 +447,16 @@ function vFormulary() {
   if (tab === 'comp') { const f = () => { const q = +val('cq'); let parts = COMPOUNDS[+val('cf')].parts, base = COMPOUNDS[+val('cf')].base; if (val('cc')) { parts = val('cc').split(',').map(s => { const m = s.trim().match(/^(.*?)\s+([\d.]+)%?$/); return m ? [m[1], +m[2]] : null; }).filter(Boolean); base = 'Base'; } const sum = parts.reduce((a, p) => a + p[1], 0); $('#cres').innerHTML = `<table class="tbl">${parts.map(([n, p]) => `<tr><td>${esc(n)} ${p}%</td><td><b>${q * p / 100 >= 1 ? Math.round(q * p) / 100 + ' g' : Math.round(q * p * 10) + ' mg'}</b></td></tr>`).join('')}${sum >= 100 ? `<tr><td colspan="2" class="warn small" id="cwarn">Ingredients add up to ${r1(sum)}% — check the percentages (no room left for the base).</td></tr>` : `<tr><td>${esc(base)} q.s.</td><td><b>${r1(q - q * sum / 100)} g</b></td></tr>`}</table>`; }; ['cf', 'cq', 'cc'].forEach(i => $('#' + i).oninput = f); f(); }
   if (tab === 'ligno') { const f = () => { const r = lignoCalc(+val('lw')); $('#lres').innerHTML = `<table class="tbl"><tr><th></th><th>Max mg</th><th>1% (mL)</th><th>2% (mL)</th></tr><tr><td>Plain</td><td>${r.plain}</td><td>${r.plain1}</td><td>${r.plain2}</td></tr><tr><td>With adrenaline</td><td>${r.adr}</td><td>${r.adr1}</td><td>${r.adr2}</td></tr></table>`; }; $('#lw').oninput = f; f(); }
 }
+/* "2.4" instead of "2.4–2.4" when the mg/kg range is a single value */
+const kgSpan = kg => kg[0] === kg[1] ? esc(kg[0]) : esc(kg[0]) + '–' + esc(kg[1]);
 function drugCard(d, w) {
   let calc = '';
   const dd = drugDose(d, w);
-  if (dd) calc = `<div class="calc">${w} kg → <b>${esc(dd.text)}</b>${dd.capped ? ' <span class="badge">capped at max ' + esc(d.max) + '</span>' : ''} <small>(${d.kg.join('–')} ${esc(d.per)}${d.max ? ', max ' + esc(d.max) : ''})</small></div>`;
-  if (w && d.bands) { const b = d.bands.find(([a, z]) => w >= a && w < z); if (b) calc = `<div class="calc">${w} kg → <b>${b[2]}</b></div>`; }
+  if (dd) calc = `<div class="calc">${w} kg → <b>${esc(dd.text)}</b>${dd.capped ? ' <span class="badge">capped at max ' + esc(d.max) + '</span>' : ''} <small>(${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ', max ' + esc(d.max) : ''})</small></div>`;
+  if (w && d.bands) { const b = d.bands.find(([a, z]) => w >= a && w < z); if (b) calc = `<div class="calc">${w} kg → <b>${esc(b[2])}</b></div>`; }
   return `<details class="drug"><summary><b>${esc(d.name)}</b> <small>${esc(d.cls)}</small>${calc}</summary>
-  <p><b>Adult:</b> ${esc(d.adult)}</p>${d.peds ? `<p><b>Paediatric:</b> ${esc(d.peds)}</p>` : d.kg ? `<p><b>Weight-based:</b> ${d.kg.join('–')} ${esc(d.per)}${d.max ? ' (max ' + d.max + ')' : ''}</p>` : ''}
-  ${d.notes ? `<p><b>Notes:</b> ${esc(d.notes)}</p>` : ''}${d.monitor ? `<p><b>Monitor:</b> ${esc(d.monitor)}</p>` : ''}<button class="btn xs ghost" data-act="drugedit" data-id="${d.id}">Edit</button></details>`;
+  <p><b>Adult:</b> ${esc(d.adult)}</p>${d.peds ? `<p><b>Paediatric:</b> ${esc(d.peds)}</p>` : d.kg ? `<p><b>Weight-based:</b> ${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ' (max ' + esc(d.max) + ')' : ''}</p>` : ''}
+  ${d.notes ? `<p><b>Notes:</b> ${esc(d.notes)}</p>` : ''}${d.monitor ? `<p><b>Monitor:</b> ${esc(d.monitor)}</p>` : ''}<button class="btn xs ghost" data-act="drugedit" data-id="${esc(d.id)}">Edit</button></details>`;
 }
 const drugForm = d => `<h3>${d ? 'Edit' : 'Add'} drug</h3><div class="form"><label>Name<input id="d_name" value="${esc(d?.name || '')}"></label><label>Class<input id="d_cls" value="${esc(d?.cls || '')}"></label>
 <label>Adult dose<input id="d_adult" value="${esc(d?.adult || '')}"></label><label>Paediatric dose<input id="d_peds" value="${esc(d?.peds || '')}"></label>
@@ -478,6 +489,7 @@ function vMore() {
   const t = [['#/batch', 'users', 'Batch'], ['#/journal', 'news', 'Journal'], ['#/logbook', 'book', 'Logbook'], ['#/thesis', 'grad', 'Thesis'], ['#/inv', 'flask', 'Reports'], ['#/cal', 'calendar', 'Follow-ups'], ['#/analytics', 'chart', 'Analytics'], ['#/formulary', 'pill', 'Formulary'], ['#/checklists', 'check', 'OT lists'], ['#/settings', 'settings', 'Settings']];
   if (amAdmin()) t.unshift(['#/admin', 'shield', 'Admin']);
   if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
+  if (typeof medOn === 'function' && medOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/med', 'steth', 'Medicine']);
   if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
   const ph = [...D.photos].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   main().innerHTML = `${inviteCardHTML()}<section class="prof">

@@ -8,7 +8,7 @@ const ROUTES = [
   [/^deid\/([\w-]+)$/, vDeid, 'vault', ['id']], [/^compare\/([\w-]+)$/, vCompare, 'vault', ['id']],
   [/^inv$/, vInv, 'more'], [/^cal$/, vCal, 'more'], [/^logbook$/, vLogbook, 'more'], [/^logadd$/, vLogAdd, 'more'], [/^targets$/, vTargets, 'more'],
   [/^thesis$/, vThesis, 'more'], [/^studio$/, vStudio, 'more'], [/^thesis-setup$/, vThesisSetup, 'more'], [/^analytics$/, vAnalytics, 'more'],
-  [/^formulary$/, vFormulary, 'more'], [/^checklists$/, vChecklists, 'more'], [/^more$/, vMore, 'more'], [/^settings$/, vSettings, 'more'], [/^nmc$/, vNMC, 'more'], [/^batch$/, vBatch, 'community'], [/^admin$/, vAdmin, 'more'], [/^study$/, vStudy, 'study'], [/^feed$/, vFeed, 'study'], [/^community$/, vCommunity, 'community'], [/^notifs$/, vNotifs, 'community'], [/^dms$/, vDMs, 'community'], [/^dm\/([\w-]+)$/, vDM, 'community', ['id']], [/^story-new$/, vStoryNew, 'community'], [/^people$/, vPeople, 'community'], [/^flist\/([\w-]+)$/, vFList, 'community', ['id']], [/^compose$/, vCompose, 'community'], [/^post\/([\w-]+)$/, vPost, 'community', ['id']], [/^u\/([\w-]+)$/, vUser, 'community', ['id']], [/^study-run$/, vStudyRun, 'study'], [/^study-set$/, vStudySet, 'study'], [/^journal$/, vJournal, 'study']
+  [/^formulary$/, vFormulary, 'more'], [/^checklists$/, vChecklists, 'more'], [/^more$/, vMore, 'more'], [/^settings$/, vSettings, 'more'], [/^nmc$/, vNMC, 'more'], [/^med$/, vMed, 'more'], [/^batch$/, vBatch, 'community'], [/^admin$/, vAdmin, 'more'], [/^study$/, vStudy, 'study'], [/^feed$/, vFeed, 'study'], [/^community$/, vCommunity, 'community'], [/^notifs$/, vNotifs, 'community'], [/^dms$/, vDMs, 'community'], [/^dm\/([\w-]+)$/, vDM, 'community', ['id']], [/^story-new$/, vStoryNew, 'community'], [/^people$/, vPeople, 'community'], [/^flist\/([\w-]+)$/, vFList, 'community', ['id']], [/^compose$/, vCompose, 'community'], [/^post\/([\w-]+)$/, vPost, 'community', ['id']], [/^u\/([\w-]+)$/, vUser, 'community', ['id']], [/^study-run$/, vStudyRun, 'study'], [/^study-set$/, vStudySet, 'study'], [/^journal$/, vJournal, 'study']
 ];
 function render() {
   if (!D) return;
@@ -17,6 +17,7 @@ function render() {
   const [path, qs] = h.split('?');
   ROUTE = { path: path.split('/')[0], q: Object.fromEntries(new URLSearchParams(qs || '')) };
   if (ROUTE.path !== 'batch' && typeof Cloud !== 'undefined') Cloud.stop();
+  if (ROUTE.path !== 'med' && typeof medReset === 'function') medReset(); /* discharge "include identifiers" never outlives the route */
   if (typeof AppCfg !== 'undefined') AppCfg.apply(); document.body.classList.toggle('onhome', ROUTE.path === 'home');
   if (ROUTE.path !== 'admin' && adminUnsub) { adminUnsub(); adminUnsub = null; }
   const na = $('#navadmin'); if (na) na.hidden = !amAdmin();
@@ -86,7 +87,7 @@ async function showLock() {
 async function lockApp(skipFlush) {
   if (skipFlush !== true) await Store.flush().catch(() => {});
   closeSheet(); await Session.clear(); Sync.stop(); Sync.set('off'); Calls.stop(); Comm.stop(); Social.stop();
-  stopCam(); Cloud.stop(); if (typeof stReset === 'function') stReset(); D = null; Vault.key = null;
+  stopCam(); Cloud.stop(); if (typeof stReset === 'function') stReset(); if (typeof medReset === 'function') medReset(); const pr = $('#print'); if (pr) pr.innerHTML = ''; D = null; Vault.key = null;
   for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear();
   $('#main').innerHTML = ''; showLock();
 }
