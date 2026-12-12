@@ -755,3 +755,8 @@ body.deck-micro .fhint,body.deck-micro .fhint2{color:var(--dk-mut)}
 .stpaper td,.stpaper th{overflow-wrap:anywhere;word-break:break-word}.stpaper td:first-child{min-width:64px}
 .stf label,.stf .tag,#stentry h3,#stbody .li b,#stbody .li small{overflow-wrap:anywhere;word-break:break-word}
 .stf .chip,#stentry .chip{white-space:normal;text-align:left;max-width:100%;height:auto}
+
+/* Medicine workflows (beta): the flowsheet table scrolls inside its card, never the page */
+.medscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.medtbl{min-width:640px;white-space:nowrap;font-size:13px}.medtbl td,.medtbl th{padding:6px 5px}
+.meddx .tag{font-size:12px;padding:3px 8px}.meddx .link{border:0;background:none;padding:0 2px;font-size:15px;min-width:28px;min-height:28px}
+.mdprint h1{font-size:18px}.mdprint h2{font-size:15px;margin:12px 0 4px}.mdprint table{width:100%;border-collapse:collapse}.mdprint th,.mdprint td{text-align:left;padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.mdprint .sig{display:none}

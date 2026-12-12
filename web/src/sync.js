@@ -58,6 +58,7 @@ function mergeDB(base, local, remote) {
   for (const k of SYNC_OBJS) out[k] = merge3Obj(base && base[k], local[k], remote[k]);
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
   if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
+  if (local.med || remote.med) out.med = mergeNmc(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta): same per-record merge */
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
