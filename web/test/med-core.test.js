@@ -126,4 +126,54 @@ const dm = runLog('derma', packs), md = runLog('medicine', packs);
 ok('logbook (Derma): unchanged PROCEDURES, no role hint', dm.procs.length === 1 && dm.procs[0][0] === 'Derma biopsy' && dm.hint === '');
 ok('logbook (Medicine): pack procedures + expected role', md.procs === MED_NMC.procedures && /Expected role for this procedure: Performed/.test(md.hint));
 
+
+/* ---------- Fix round 1 ---------- */
+ok('S4: nested fields normalised (dx nulls, scores, o, given)', (() => {
+  const db = JSON.parse('{"med":{"rounds":[{"id":"r","pid":"p","dx":[null,"x",{"name":"CAP","icd10":"J18.9"},{"icd10":"I10"}],"scores":"s","o":[1]}],"discharges":[{"id":"d","pid":"p","dx":"bad"}],"charts":[{"id":"c","pid":"p","given":{"__proto__":{"x":1},"2026-12-01":["08:00","bad",3,"08:00"],"nodate":["09:00"],"2026-12-02":"x"}},{"id":"c2","pid":"p","given":[1]}]}}');
+  const m = M.medData(db, false), r = m.rounds[0], g = m.charts[0].given;
+  return r.dx.length === 1 && r.dx[0].name === 'CAP' && Array.isArray(r.scores) && !r.scores.length && !Array.isArray(r.o) && m.discharges[0].dx.length === 0
+    && JSON.stringify(g) === '{"2026-12-01":["08:00"]}' && Object.getPrototypeOf(g) === Object.prototype && ({}).x === undefined && JSON.stringify(m.charts[1].given) === '{}';
+})());
+ok('S1: medDropPatient removes the patient\'s records from every list', (() => {
+  const db = { med: { rounds: [{ id: 1, pid: 'a' }, { id: 2, pid: 'b' }], flows: [{ id: 3, pid: 'a' }], weights: [{ id: 4, pid: 'a' }], charts: [{ id: 5, pid: 'a' }, { id: 6, pid: 'b' }], discharges: [{ id: 7, pid: 'a' }] } };
+  const n = M.medDropPatient(db, 'a');
+  return n === 5 && M.MED_LISTS.every(k => db.med[k].every(r => r.pid !== 'a')) && db.med.rounds.length === 1 && db.med.charts.length === 1;
+})());
+ok('S1: medDropPatient safe without D.med', M.medDropPatient({}, 'a') === 0 && M.medDropPatient(null, 'a') === 0);
+ok('S1: ACT.delpt calls medDropPatient', /D\.patients = D\.patients\.filter\(p => p\.id !== id\); if \(typeof medDropPatient === 'function'\) medDropPatient\(D, id\);/.test(fs.readFileSync(__dirname + '/../src/views1.js', 'utf8')));
+ok('Q4: discharge date cannot be in the future', /future/.test(M.medDischargeErr({ adm: '2026-12-01', dis: '2026-12-13' }, '2026-12-12')) && M.medDischargeErr({ adm: '2026-12-01', dis: '2026-12-12' }, '2026-12-12') === '');
+ok('Q6: order states', M.medOrderState({ start: '2026-12-13' }, '2026-12-12') === 'scheduled' && !M.medOrderActive({ start: '2026-12-13' }, '2026-12-12') && M.medOrderState({ start: '2026-12-12' }, '2026-12-12') === 'active' && M.medOrderState({ start: '2026-12-13', status: 'stopped' }, '2026-12-12') === 'stopped');
+ok('Q8: lab checks reject negatives, warn on unit mix-ups', !!M.medLabCheck('bili', '-1').err && /g\/dL/.test(M.medLabCheck('alb', '35').warn) && /µmol\/L/.test(M.medLabCheck('bili', '85').warn) && /µmol\/L/.test(M.medLabCheck('cr', '150').warn) && !M.medLabCheck('alb', '3.2').warn && !M.medLabCheck('bili', '2.5').warn && JSON.stringify(M.medLabCheck('inr', '')) === '{}');
+ok('Q8: scoring unchanged (Child-Pugh points)', MED_CALC.ChildPugh.calc({ bili: 2.5, alb: 3.0, inr: 1.8, asc: '2', he: '1' }) === 9);
+
+/* Q5: drug-chart orders merge per field, administration ticks are unioned */
+{
+  const o0 = { id: 'o1', pid: 'p1', drug: 'Ceftriaxone', status: 'active', given: { '2026-12-10': ['08:00'] } };
+  const b = Object.assign({}, empty, { med: { v: 1, rounds: [], flows: [], weights: [], charts: [o0], discharges: [] } });
+  const A = JSON.parse(JSON.stringify(b)), Bd = JSON.parse(JSON.stringify(b));
+  A.med.charts[0].given['2026-12-10'].push('20:00'); A.med.charts[0].given['2026-12-11'] = ['08:00'];
+  Bd.med.charts[0].given['2026-12-10'].push('14:00'); Bd.med.charts[0].status = 'stopped'; Bd.med.charts[0].stop = '2026-12-11';
+  const c = mergeDB(b, A, Bd).med.charts[0];
+  ok('Q5: given times from both devices unioned', JSON.stringify(c.given) === '{"2026-12-10":["08:00","14:00","20:00"],"2026-12-11":["08:00"]}', c);
+  ok('Q5: stop on one device + given on the other keeps both', c.status === 'stopped' && c.stop === '2026-12-11' && c.given['2026-12-11'].length === 1);
+  const c2 = mergeDB(b, Bd, A).med.charts[0];
+  ok('Q5: symmetric', JSON.stringify(c2.given) === JSON.stringify(c.given) && c2.status === 'stopped');
+  const evil = JSON.parse('{"settings":{},"templates":{},"checks":{},"med":{"charts":[{"id":"o1","pid":"p1","status":"active","given":{"__proto__":{"polluted":1},"2026-12-10":["09:00",5]}}]}}');
+  const c3 = mergeDB(b, A, evil).med.charts.find(x => x.id === 'o1');
+  ok('Q5: __proto__ in given ignored, no pollution', ({}).polluted === undefined && !Object.prototype.hasOwnProperty.call(c3.given, '__proto__') && c3.given['2026-12-10'].includes('09:00') && !c3.given['2026-12-10'].includes(5));
+  const c4 = mergeDB(b, A, Object.assign({}, empty, { med: { charts: 'garbage' } })).med;
+  ok('Q5: malformed remote charts do not abort sync', Array.isArray(c4.charts));
+  const c5 = mergeDB(b, A, Object.assign({}, empty, { med: 7 })).med;
+  ok('Q5: malformed remote med keeps local charts', c5.charts.length === 1 && c5.charts[0].given['2026-12-10'].includes('20:00'));
+  const dl = JSON.parse(JSON.stringify(b)); dl.med.charts = [];
+  ok('Q5: delete on one device (other unchanged) still deletes', mergeDB(b, dl, JSON.parse(JSON.stringify(b))).med.charts.length === 0);
+}
+
+/* Q9: shared Derma formulary card shows a single mg/kg value once */
+{
+  const kgSrc = v2.match(/const kgSpan = .*;/)[0];
+  const kgSpan = vm.runInNewContext(kgSrc + ';kgSpan', { esc: x => String(x) });
+  ok('Q9: kgSpan [2.4,2.4] → "2.4", range kept', kgSpan([2.4, 2.4]) === '2.4' && kgSpan([0.5, 1]) === '0.5–1');
+  ok('Q9/S6: drugCard escapes max', /\(max ' \+ esc\(d\.max\) \+ '\)/.test(v2));
+}
 console.log(`${n - fails}/${n} passed`);

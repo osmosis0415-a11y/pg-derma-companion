@@ -66,7 +66,7 @@ function vHome() {
   const kindIc = { rem: 'bell', thesis: 'grad', inv: 'flask', batch: 'users' };
   // progress
   const perf = D.logbook.filter(l => l.role === 'Performed').length;
-  const tgt = PROCEDURES.reduce((a, p) => a + (procTarget(p[0]) || 0), 0);
+  const tgt = logProcs().reduce((a, p) => a + (procTarget(p[0]) || 0), 0);
   const thA = D.patients.filter(p => p.arm === 'Case' && !p.dropout).length, thB = D.patients.filter(p => p.arm === 'Control' && !p.dropout).length;
   const thT = (+D.settings.sampleCase || 0) + (+D.settings.sampleControl || 0);
   const invOpen = D.inv.filter(i => i.status !== 'correlated').length;
@@ -251,7 +251,7 @@ function vPatient() {
   hydrateImgs();
 }
 ACT.dropout = el => { const p = P(el.dataset.id); p.dropout = el.checked; Store.save(); toast(el.checked ? 'Marked dropout' : 'Dropout cleared'); };
-ACT.delpt = async el => { if (!(await uiConfirm('Delete this patient with all visits, scores and photos? This cannot be undone.'))) return; const id = el.dataset.id; const vids = D.visits.filter(v => v.pid === id).map(v => v.id); for (const ph of D.photos.filter(x => x.pid === id)) await deletePhoto(ph.id); D.patients = D.patients.filter(p => p.id !== id); D.visits = D.visits.filter(v => v.pid !== id); D.scores = D.scores.filter(s => !vids.includes(s.vid)); D.pins = D.pins.filter(s => !vids.includes(s.vid)); D.inv = D.inv.filter(i => i.pid !== id); D.reminders = D.reminders.filter(r => r.pid !== id); D.logbook.forEach(l => { if (l.pid === id) l.pid = null; }); Store.save(); go('#/patients'); };
+ACT.delpt = async el => { if (!(await uiConfirm('Delete this patient with all visits, scores and photos? This cannot be undone.'))) return; const id = el.dataset.id; const vids = D.visits.filter(v => v.pid === id).map(v => v.id); for (const ph of D.photos.filter(x => x.pid === id)) await deletePhoto(ph.id); D.patients = D.patients.filter(p => p.id !== id); if (typeof medDropPatient === 'function') medDropPatient(D, id); D.visits = D.visits.filter(v => v.pid !== id); D.scores = D.scores.filter(s => !vids.includes(s.vid)); D.pins = D.pins.filter(s => !vids.includes(s.vid)); D.inv = D.inv.filter(i => i.pid !== id); D.reminders = D.reminders.filter(r => r.pid !== id); D.logbook.forEach(l => { if (l.pid === id) l.pid = null; }); Store.save(); go('#/patients'); };
 ACT.editpt = el => {
   const p = P(el.dataset.id);
   openSheet(`<h3>Edit patient</h3><div class="form">

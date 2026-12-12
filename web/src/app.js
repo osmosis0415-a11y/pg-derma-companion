@@ -87,7 +87,7 @@ async function showLock() {
 async function lockApp(skipFlush) {
   if (skipFlush !== true) await Store.flush().catch(() => {});
   closeSheet(); await Session.clear(); Sync.stop(); Sync.set('off'); Calls.stop(); Comm.stop(); Social.stop();
-  stopCam(); Cloud.stop(); if (typeof stReset === 'function') stReset(); if (typeof medReset === 'function') medReset(); D = null; Vault.key = null;
+  stopCam(); Cloud.stop(); if (typeof stReset === 'function') stReset(); if (typeof medReset === 'function') medReset(); const pr = $('#print'); if (pr) pr.innerHTML = ''; D = null; Vault.key = null;
   for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear();
   $('#main').innerHTML = ''; showLock();
 }

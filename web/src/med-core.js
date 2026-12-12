@@ -14,7 +14,27 @@ function medData(db, create) {
   if (!m) { const e = MED_EMPTY(); if (!create || !db) return e; m = db.med = e; }
   if (m.v === undefined) m.v = 1;
   for (const k of MED_LISTS) m[k] = Array.isArray(m[k]) ? m[k].filter(r => medPlain(r) && r.id != null && typeof r.pid === 'string') : [];
+  for (const r of m.rounds) { r.dx = medDxList(r.dx); r.scores = Array.isArray(r.scores) ? r.scores.filter(x => typeof x === 'string') : []; if (!medPlain(r.o)) r.o = {}; }
+  for (const r of m.discharges) r.dx = medDxList(r.dx);
+  for (const r of m.charts) r.given = medGiven(r.given);
   return m;
+}
+const MED_BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
+/* Nested-field repair (records synced from another device may be partial or malformed). */
+const medDxList = dx => Array.isArray(dx) ? dx.filter(d => medPlain(d) && typeof d.name === 'string' && d.name).map(d => ({ name: d.name, icd10: typeof d.icd10 === 'string' ? d.icd10 : '' })) : [];
+/* given: {YYYY-MM-DD: ['HH:MM', ...]} — only date keys, only time strings, sorted and unique. */
+function medGiven(g) {
+  const o = {};
+  if (!medPlain(g)) return o;
+  for (const k of Object.keys(g)) if (!MED_BAD_KEYS.includes(k) && medDateOk(k) && Array.isArray(g[k])) o[k] = [...new Set(g[k].filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+  return o;
+}
+/* Deleting a patient removes their Medicine records too (called from ACT.delpt). Returns the number removed. */
+function medDropPatient(db, pid) {
+  if (!db || !medPlain(db.med)) return 0;
+  let n = 0;
+  for (const k of MED_LISTS) if (Array.isArray(db.med[k])) { const before = db.med[k].length; db.med[k] = db.med[k].filter(r => !(medPlain(r) && r.pid === pid)); n += before - db.med[k].length; }
+  return n;
 }
 
 /* Strict YYYY-MM-DD check (rejects 2026-02-30). */
@@ -137,6 +157,20 @@ function medGcs(v, intubated) {
   return { text: 'E' + e + ' V' + vb + ' M' + m + ' = ' + t, total: t, band: t <= 8 ? 'Severe (3–8)' : t <= 12 ? 'Moderate (9–12)' : 'Mild (13–15)' };
 }
 
+/* Lab-entry sanity for calculator number fields (UI only; scoring is unchanged).
+   Returns {err} for a value that cannot be right, {warn} for a likely unit mix-up, or {}. */
+function medLabCheck(key, raw) {
+  const s = raw == null ? '' : String(raw).trim(); if (!s) return {};
+  const n = Number(s);
+  if (!Number.isFinite(n)) return { err: 'Enter a number' };
+  if (n < 0) return { err: 'Values cannot be negative' };
+  if (key === 'alb' && n > 6) return { warn: 'Albumin ' + n + ' looks like g/L: enter g/dL (divide by 10)' };
+  if (key === 'bili' && n > 50) return { warn: 'Bilirubin ' + n + ' looks like µmol/L: enter mg/dL (divide by 17.1)' };
+  if (key === 'cr' && n > 25) return { warn: 'Creatinine ' + n + ' looks like µmol/L: enter mg/dL (divide by 88.4)' };
+  if (key === 'inr' && n > 15) return { warn: 'INR ' + n + ' looks implausible: check the value' };
+  return {};
+}
+
 /* ---------- Drug chart ---------- */
 function medOrderErr(o, todayISO) {
   if (!o || !String(o.drug || '').trim()) return 'Enter the drug';
@@ -146,7 +180,9 @@ function medOrderErr(o, todayISO) {
   if (o.stop && o.stop < o.start) return 'Stop date cannot be before the start date';
   return '';
 }
-const medOrderActive = (o, todayISO) => o && o.status !== 'stopped' && !(o.stop && todayISO && o.stop < todayISO);
+/* 'scheduled' (starts after today), 'active' or 'stopped' (stopped by hand, or stop date passed). */
+const medOrderState = (o, todayISO) => !o ? 'stopped' : o.status === 'stopped' || (o.stop && todayISO && o.stop < todayISO) ? 'stopped' : o.start && todayISO && o.start > todayISO ? 'scheduled' : 'active';
+const medOrderActive = (o, todayISO) => medOrderState(o, todayISO) === 'active';
 const medOrderLine = o => [o.drug, o.dose, o.route, o.freq].map(x => String(x || '').trim()).filter(Boolean).join(' ');
 
 /* ---------- Discharge summary ---------- */
@@ -155,6 +191,7 @@ function medDischargeErr(r, todayISO) {
   if (todayISO && r.adm > todayISO) return 'Admission date cannot be in the future';
   if (!medDateOk(r.dis)) return 'Enter a valid discharge date';
   if (r.dis < r.adm) return 'Discharge date cannot be before admission';
+  if (todayISO && r.dis > todayISO) return 'Discharge date cannot be in the future';
   return '';
 }
 /* Internal reference from the record id (never the UHID). Unsaved drafts have no reference yet. */
@@ -190,4 +227,4 @@ function medIdentLeaks(r, p) {
     .filter(([k]) => keys.some(x => String(r[k] || '').toLowerCase().includes(x))).map(([, l]) => l);
 }
 
-if (typeof module !== 'undefined') module.exports = { MED_LISTS, MED_EMPTY, MED_LIMITS, MED_FLOW_VITALS, medData, medDateOk, medTimeOk, medNum, medVitals, medMAP, medFlowRows, medFlowHours, medFlowSummary, medKgRange, medDoseText, medMaxText, medWtDose, medCalcRun, medGcs, medOrderErr, medOrderActive, medOrderLine, medDischargeErr, medRef, medDischarge, medDischargeText, medIdentLeaks };
+if (typeof module !== 'undefined') module.exports = { MED_LISTS, MED_EMPTY, MED_LIMITS, MED_FLOW_VITALS, medData, medDateOk, medTimeOk, medNum, medVitals, medMAP, medFlowRows, medFlowHours, medFlowSummary, medKgRange, medDoseText, medMaxText, medWtDose, medCalcRun, medGcs, medOrderErr, medOrderState, medOrderActive, medLabCheck, medDxList, medGiven, medDropPatient, medOrderLine, medDischargeErr, medRef, medDischarge, medDischargeText, medIdentLeaks };

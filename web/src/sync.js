@@ -58,7 +58,7 @@ function mergeDB(base, local, remote) {
   for (const k of SYNC_OBJS) out[k] = merge3Obj(base && base[k], local[k], remote[k]);
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
   if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
-  if (local.med || remote.med) out.med = mergeNmc(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta): same per-record merge */
+  if (local.med || remote.med) out.med = mergeMed(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta) */
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
@@ -94,6 +94,27 @@ function mergeNmc(b, l, r) {
       o[k] = m; }
     else o[k] = merge3Val(b[k], lv, rv);
   }
+  return o;
+}
+/* D.med (Medicine, beta): per-record like D.nmc; drug-chart orders edited on both devices merge per field, and the
+   administration ticks (given: {date: [times]}) are unioned, so a dose ticked on one phone and a stop on the other both survive. */
+const medGivenUnion = (...gs) => { const o = {};
+  for (const g of gs) if (nmcPlain(g)) for (const k of nmcKeys(g)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(g[k])) o[k] = [...new Set([...(o[k] || []), ...g[k].filter(t => typeof t === 'string')])].sort();
+  return o; };
+function mergeMedCharts(b, l, r) {
+  const B = new Map(nmcArr(b).map(x => [x.id, x])), L = new Map(nmcArr(l).map(x => [x.id, x])), R = new Map(nmcArr(r).map(x => [x.id, x]));
+  return merge3Arr(nmcArr(b), nmcArr(l), nmcArr(r)).map(x => {
+    const lx = L.get(x.id), rx = R.get(x.id); if (!lx || !rx) return x;
+    const bx = nmcPlain(B.get(x.id)) || {}, m = {};
+    for (const k of nmcKeys(lx, rx)) if (k !== 'given') { const v = merge3Val(bx[k], lx[k], rx[k]); if (v !== undefined) m[k] = v; }
+    m.given = medGivenUnion(lx.given, rx.given);
+    return m;
+  });
+}
+function mergeMed(b, l, r) {
+  const o = mergeNmc(b, l, r); if (!o) return o;
+  l = nmcPlain(l); r = nmcPlain(r); b = nmcPlain(b) || {};
+  if (l && r) o.charts = mergeMedCharts(b.charts, l.charts, r.charts);
   return o;
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };

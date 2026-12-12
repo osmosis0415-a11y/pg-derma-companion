@@ -36,6 +36,16 @@ await nav('#/logadd');
 const dermaProcs = await ev(`$$('#l_proc option').map(o=>o.value).join('|')`);
 chk('beta off: logbook offers Derma procedures, no role hint', dermaProcs.length > 20 && !/Pleural tap/.test(dermaProcs) && await ev(`!$('#l_rolehint')`));
 
+// ---- Derma baselines (Q7 / Q9) ----
+await ev(`D.formulary.push({id:'t_eq',name:'Testdrug equal',cls:'Test',kg:[2,2],per:'mg/kg/day',max:'<b>9</b>',adult:'x'}); Store.save()`);
+await nav('#/formulary');
+chk('Q9: Derma formulary card shows "2 mg/kg/day", not "2–2"; max escaped', await ev(`(()=>{const t=$('#main').textContent; return /Weight-based: 2 mg[/]kg[/]day/.test(t) && !/2–2 mg/.test(t) && !$('#main details.drug b b')})()`));
+await ev(`D.formulary=D.formulary.filter(d=>d.id!=='t_eq'); Store.save()`);
+await nav('#/targets'); const dermaTargets = await ev(`$('#main').innerHTML`);
+await ev(`ACT.logpdf()`); const dermaLogHead = await ev(`$('#print h1').textContent`); await ev(`$('#print').innerHTML=''; window.__printed=0`);
+const dermaHomeTgt = await ev(`logProcs().reduce((a,p)=>a+(procTarget(p[0])||0),0)`);
+chk('Derma baseline: targets list Derma procedures, header MD Dermatology', /Dermatology/.test(dermaLogHead) && !/Pleural tap/.test(dermaTargets) && dermaHomeTgt > 0);
+
 // ---- Beta on, Derma selected: still no Medicine tile ----
 await nav('#/settings'); await ev(`$('#s_beta').click()`); await sleep(300);
 await nav('#/more');
@@ -52,6 +62,17 @@ chk('Medicine tile shown next to NMC core', await ev(`(()=>{const h=$$('a.tile')
 await ev(`$('a.tile[href="#/med"]').click()`); await sleep(400);
 chk('hub opens on Calculators with 11 calculators', await ev(`location.hash.startsWith('#/med') && $$('#medbody .li').length===11`));
 chk('360px: no h-scroll (calculators)', await noHScroll());
+await nav('#/med?s=calc&c=constructor'); await sleep(100);
+chk('Q3: c=constructor falls back to the list', await ev(`location.hash.includes('c=constructor') && $$('#medbody .li').length===11`));
+await nav('#/med?s=calc&c=__proto__'); await sleep(100);
+chk('Q3: c=__proto__ falls back to the list', await ev(`$$('#medbody .li').length===11`));
+await nav('#/med?s=calc&c=ChildPugh');
+await setv('.mcin[data-k=bili]', '-2');
+chk('Q8: Child-Pugh rejects negative value, no score', await ev(`/negative/.test($('#mc_score').textContent) && !/[/] 15/.test($('#mc_res').textContent)`));
+await setv('.mcin[data-k=bili]', '2.5'); await setv('.mcin[data-k=alb]', '30'); await setv('.mcin[data-k=inr]', '1.8');
+chk('Q8: albumin 30 warns "enter g/dL", score still shown', await ev(`/g[/]dL/.test($('#mc_warn').textContent) && /[/] 15/.test($('#mc_score').textContent)`));
+await setv('.mcin[data-k=bili]', '85');
+chk('Q8: bilirubin 85 warns µmol/L', await ev(`/µmol[/]L/.test($('#mc_warn').textContent)`));
 
 // ---- GCS ----
 await nav('#/med?s=calc&c=GCS');
@@ -126,6 +147,10 @@ await ev(`$('#mo_active [data-act=medgive]').click()`); await sleep(300);
 chk('administration tick recorded for today', await ev(`D.med.charts.some(o=>(o.given[today()]||[]).length===1) && /Given today: \\d\\d:\\d\\d/.test($('#mo_active').textContent)`));
 await ev(`$$('#mo_active .li').find(l=>/Paracetamol/.test(l.textContent)).querySelector('[data-act=medostop]').click()`); await sleep(300);
 chk('stopped order moves to Stopped list', await ev(`/Paracetamol/.test($('#mo_stopped').textContent) && !/Paracetamol/.test($('#mo_active').textContent) && /Ceftriaxone 2 g IV OD/.test($('#mo_active').textContent)`));
+await ev(`$('#mo_f').value=''; $('#mo_drug').value='Enoxaparin'; $('#mo_dose').value='40 mg'; $('#mo_start').value=addDays(today(),2); $('#mo_stop').value=''; $('[data-act=medoadd]').click()`); await sleep(400);
+chk('Q6: future-start order is Scheduled, no Given button', await ev(`/Enoxaparin/.test($('#mo_sched').textContent) && !$('#mo_sched [data-act=medgive]') && !/Enoxaparin/.test($('#mo_active').textContent)`));
+await ev(`ACT.medgive({dataset:{id:D.med.charts.find(o=>o.drug==='Enoxaparin').id}})`); await sleep(300);
+chk('Q6: scheduled order cannot be ticked Given', await ev(`Object.keys(D.med.charts.find(o=>o.drug==='Enoxaparin').given).length===0 && /not started/.test($('#toast').textContent)`));
 chk('360px: no h-scroll (drug chart)', await noHScroll());
 
 // ---- Discharge summary ----
@@ -135,6 +160,8 @@ await ev(`$('#md_adm').value='2099-01-01'; $('[data-act=mdprev]').click()`); awa
 chk('future admission date refused', await ev(`/future/.test($('#toast').textContent) && $('#md_prev').hidden`));
 await ev(`$('#md_adm').value=addDays(today(),-5); $('#md_dis').value=addDays(today(),-6); $('[data-act=mdprev]').click()`); await sleep(200);
 chk('discharge before admission refused', await ev(`/before admission/.test($('#toast').textContent)`));
+await ev(`$('#md_dis').value=addDays(today(),1); $('[data-act=mdprev]').click()`); await sleep(200);
+chk('Q4: future discharge date refused', await ev(`/Discharge date cannot be in the future/.test($('#toast').textContent)`));
 await ev(`$('#md_dis').value=today(); $('[data-act=medpick]').click()`);
 chk('ward-round assessment inserted from pick-list', await ev(`/CAP, CURB-65 2/.test($('#md_course').value)`));
 await ev(`$('#md_course').value+='\\nImproved on IV antibiotics.'; $('#md_inv').value='CXR: right lower lobe consolidation'; $('#md_adv').value='Complete antibiotics'; $('#md_fu').value='OPD 1 week'; $('[data-act=mdprev]').click()`); await sleep(300);
@@ -144,6 +171,14 @@ chk('print: de-identified', await ev(`window.__printed===1 && /Discharge summary
 await ev(`$('#md_ident').click()`); await sleep(400);
 await ev(`$('[data-act=mdprint]').click()`); await sleep(200);
 chk('include identifiers (confirmed): print shows name + UHID', await ev(`window.__printed===2 && /Ramesh Secretname/.test($('#print').textContent) && /UH-MED-4471/.test($('#print').textContent)`));
+chk('S5: identifiers switched off again after the print (checkbox unchecked)', await ev(`!$('#md_ident').checked && /De-identified by default/.test($('#md_identhint').textContent)`));
+await ev(`window.dispatchEvent(new Event('afterprint'))`); await sleep(100);
+chk('S2: #print cleared after printing', await ev(`$('#print').innerHTML===''`));
+await ev(`window.__dlgQueue=[false]; $('#md_adv').value='Review: UH-MED-4471 in OPD'; $('[data-act=mdprint]').click()`); await sleep(400);
+chk('S3: name in free text + identifiers off → asks, cancel = no print', await ev(`window.__printed===2 && $('#print').innerHTML===''`));
+await ev(`window.__dlgQueue=[true]; $('#md_adv').value='Ramesh Secretname to review in OPD'; $('[data-act=mdprint]').click()`); await sleep(400);
+chk('S3: confirmed print does not claim "De-identified copy"', await ev(`window.__printed===3 && !/De-identified copy/.test($('#print').textContent) && /may identify/.test($('#print').textContent)`));
+await ev(`window.dispatchEvent(new Event('afterprint')); $('#md_adv').value='Complete antibiotics'`); await sleep(100);
 await ev(`$('[data-act=mdsave]').click()`); await sleep(500);
 chk('discharge saved', await ev(`D.med.discharges.length===1 && D.med.discharges[0].dx[0].icd10==='J18.9' && /Improved/.test(D.med.discharges[0].course)`));
 chk('identifier opt-in reset after save (new record view)', await ev(`!$('#md_ident').checked`));
@@ -152,6 +187,15 @@ await nav('#/more'); await nav(`#/med?s=dis&p=${pid}&e=${await ev(`D.med.dischar
 chk('identifier opt-in reset after leaving the route', await ev(`!$('#md_ident').checked`));
 await ev(`$('[data-act=mdprint]').click()`); await sleep(200);
 chk('print after return is de-identified again, with DS- reference', await ev(`!/Secretname|UH-MED-4471/.test($('#print').innerHTML) && /DS-[A-Z0-9]{6}/.test($('#print').textContent)`));
+await ev(`window.dispatchEvent(new Event('afterprint'))`);
+await ev(`$('#md_ident').click()`); await sleep(400);
+chk('S5: identifiers ticked on the saved summary', await ev(`$('#md_ident').checked`));
+await ev(`$('[data-act=mdsave]').click()`); await sleep(400);
+chk('S5: saving an edit switches identifiers off', await ev(`!$('#md_ident').checked`));
+await ev(`$('[data-act=mdprint]').click()`); await sleep(200);
+chk('S5: next print after the edit is de-identified', await ev(`!/Secretname|UH-MED-4471/.test($('#print').innerHTML)`));
+await nav('#/more');
+chk('S2: leaving the route clears the discharge print', await ev(`$('#print').innerHTML===''`));
 chk('360px: no h-scroll (discharge)', await noHScroll());
 chk('no patient data in the URL', await ev(`!/Secretname|UH-MED|4471/.test(location.href)`));
 
@@ -160,6 +204,13 @@ await nav('#/logadd');
 chk('logbook offers Medicine procedures + expected role hint', await ev(`[...$('#l_proc').options].some(o=>o.value==='Pleural tap') && (()=>{const s=$('#l_proc'); s.value='Pleural tap'; s.dispatchEvent(new Event('change')); return /Expected role for this procedure: Performed/.test($('#l_rolehint').textContent)})()`));
 await ev(`$('[data-group=l_role] .chip[data-v=Assisted]').click(); $('#l_sup').value='Dr Rao'; $('[data-act=logsave]').click()`); await sleep(400);
 chk('logbook entry saved with role Assisted and Medicine category', await ev(`D.logbook.some(l=>l.proc==='Pleural tap' && l.role==='Assisted' && l.cat && l.cat!=='Other')`));
+await nav('#/targets');
+chk('Q7: targets list Medicine procedures', await ev(`/Pleural tap/.test($('#main').textContent) && $('#main').innerHTML !== ${JSON.stringify('')}`) && (await ev(`$('#main').innerHTML`)) !== dermaTargets);
+await ev(`ACT.logpdf()`);
+chk('Q7: logbook print header + summary use the Medicine pack', await ev(`/MD General Medicine/.test($('#print h1').textContent) && !/Dermatology/.test($('#print h1').textContent) && /Pleural tap/.test($('#print').textContent) && /Head of Department/.test($('#print .sig').textContent)`));
+await ev(`$('#print').innerHTML=''`);
+chk('Q7: Excel summary rows use pack categories', await ev(`(()=>{const r=logSummary().find(x=>x[0]==='Pleural tap'); return !!r && r[1]!=='Other'})()`));
+chk('Q7: Home progress target uses the pack (no Derma targets)', await ev(`logProcs().reduce((a,p)=>a+(procTarget(p[0])||0),0)`) !== dermaHomeTgt);
 
 // ---- Back to Derma: unchanged ----
 await nav('#/settings');
@@ -171,11 +222,23 @@ await nav('#/med'); await sleep(200);
 chk('Derma again: #/med redirects', await ev(`location.hash==='#/more'`));
 await nav('#/logadd');
 chk('Derma again: logbook procedures identical to before', (await ev(`$$('#l_proc option').map(o=>o.value).join('|')`)) === dermaProcs);
+await nav('#/targets');
+chk('Q7: Derma targets page byte-identical to before', (await ev(`$('#main').innerHTML`)) === dermaTargets);
+await ev(`ACT.logpdf()`);
+chk('Q7: Derma logbook print header/signatures identical', (await ev(`$('#print h1').textContent`)) === dermaLogHead);
+await ev(`$('#print').innerHTML=''`);
+chk('Q7: Derma Home target identical', (await ev(`logProcs().reduce((a,p)=>a+(procTarget(p[0])||0),0)`)) === dermaHomeTgt);
 await nav('#/settings'); await ev(`$('#s_beta').click()`); await sleep(300);
 await nav('#/more');
 chk('Beta off again: tiles identical to the original Derma app', (await tiles()) === tilesDerma);
 chk('Medicine data kept while hidden', await ev(`D.med.rounds.length===2 && D.med.flows.length===2`));
 
+// ---- S1: deleting a patient removes their Medicine records ----
+await ev(`window.__dlgQueue=[true]; ACT.delpt({dataset:{id:'${pid}'}})`); await sleep(800);
+chk('S1: patient deleted with all Medicine records', await ev(`!P('${pid}') && ['rounds','flows','weights','charts','discharges'].every(k=>D.med[k].every(r=>r.pid!=='${pid}')) && D.med.rounds.length===0`));
+// ---- S2: lock clears #print ----
+await ev(`$('#print').innerHTML='<p>left over</p>'; lockApp()`); await sleep(800);
+chk('S2: locking clears #print', await ev(`$('#print').innerHTML===''`));
 console.log('ERRORS', JSON.stringify(errs));
 chk('no console errors', errs.length === 0);
 console.log(fails ? `${fails} FAILED` : 'ALL PASS');

@@ -238,7 +238,7 @@ const logPack = () => { const id = activeDept(), pk = id !== DEFAULT_DEPT ? getD
 const logProcs = () => (logPack() || {}).procedures || PROCEDURES;
 const LOG_ROLE = { P: 'Performed', A: 'Assisted', O: 'Observed' };
 const logRoleHint = name => { const pk = logPack(), m = pk && pk.procedureMeta && pk.procedureMeta[name]; return m && LOG_ROLE[m.role] ? 'Expected role for this procedure: ' + LOG_ROLE[m.role] + (m.nmcLevel ? ' (' + m.nmcLevel + ')' : '') : ''; };
-const procTarget = name => +(D.settings.procTargets[name] ?? (PROCEDURES.find(p => p[0] === name) || [, , 0])[2]);
+const procTarget = name => +(D.settings.procTargets[name] ?? (logProcs().find(p => p[0] === name) || [, , 0])[2]);
 function vLogbook() {
   setTitle('NMC E-Logbook', false, `<a class="icon" href="#/logadd">＋</a>`);
   const yr = ROUTE.q.y || '', role = ROUTE.q.r || '', cat = ROUTE.q.c || '';
@@ -289,7 +289,7 @@ ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.
 function vTargets() {
   setTitle('Logbook targets');
   main().innerHTML = `<p class="small muted">Defaults are placeholders. Set these to your department's / university's minimum requirements for the full residency.</p>
-  <div class="form card">${[...new Set(PROCEDURES.map(p => p[1]))].map(c => `<fieldset><legend>${c}</legend>${PROCEDURES.filter(p => p[1] === c).map(p => `<label class="row between">${esc(p[0])}<input class="tgt" data-p="${esc(p[0])}" type="number" min="0" value="${procTarget(p[0])}" style="width:80px"></label>`).join('')}</fieldset>`).join('')}
+  <div class="form card">${[...new Set(logProcs().map(p => p[1]))].map(c => `<fieldset><legend>${esc(c)}</legend>${logProcs().filter(p => p[1] === c).map(p => `<label class="row between">${esc(p[0])}<input class="tgt" data-p="${esc(p[0])}" type="number" min="0" value="${procTarget(p[0])}" style="width:80px"></label>`).join('')}</fieldset>`).join('')}
   <button class="btn" data-act="tgtsave">Save targets</button></div>`;
 }
 ACT.tgtsave = () => { $$('.tgt').forEach(e => D.settings.procTargets[e.dataset.p] = +e.value); Store.save(); toast('Targets saved'); history.back(); };
@@ -300,16 +300,17 @@ function logRows() {
 }
 function logSummary() {
   const rows = [['Procedure', 'Category', 'Target', ...['JR1', 'JR2', 'JR3'].flatMap(y => [y + ' P', y + ' A', y + ' O']), 'Total performed', '% of target']];
-  const names = [...new Set([...PROCEDURES.map(p => p[0]), ...D.logbook.map(l => l.proc)])];
+  const names = [...new Set([...logProcs().map(p => p[0]), ...D.logbook.map(l => l.proc)])];
   for (const nm of names) { const L = D.logbook.filter(l => l.proc === nm); if (!L.length && !procTarget(nm)) continue; const perf = L.filter(l => l.role === 'Performed').length, t = procTarget(nm);
-    rows.push([nm, (PROCEDURES.find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
+    rows.push([nm, (logProcs().find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
   return rows;
 }
 ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows()], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx');
 ACT.logpdf = () => {
   const s = D.settings;
-  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th><th>UHID</th><th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td><td>${esc(P(l.pid)?.uhid || '')}</td><td>${esc(l.indication || '')}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>HOD, DVL</span></div>` : ''; };
-  $('#print').innerHTML = `<h1>PG Procedure Logbook — MD Dermatology, Venereology & Leprosy</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th><th>UHID</th><th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td><td>${esc(P(l.pid)?.uhid || '')}</td><td>${esc(l.indication || '')}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>${pk ? 'Head of Department' : 'HOD, DVL'}</span></div>` : ''; };
+  const pk = logPack();
+  $('#print').innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
   window.print();
 };
 
@@ -396,7 +397,7 @@ function vAnalytics() {
   setTitle('Analytics', false);
   const yr = ROUTE.q.y || residencyYear(new Date());
   const L = D.logbook.filter(l => l.year === yr && l.role === 'Performed');
-  const procs = PROCEDURES.map(p => [p[0], L.filter(l => l.proc === p[0]).length, Math.ceil(procTarget(p[0]) / 3)]).filter(x => x[1] || x[2]).sort((a, b) => b[1] / Math.max(1, b[2]) - a[1] / Math.max(1, a[2]));
+  const procs = logProcs().map(p => [p[0], L.filter(l => l.proc === p[0]).length, Math.ceil(procTarget(p[0]) / 3)]).filter(x => x[1] || x[2]).sort((a, b) => b[1] / Math.max(1, b[2]) - a[1] / Math.max(1, a[2]));
   const mix = { D: 0, V: 0, L: 0, A: 0 }; for (const v of D.visits) for (const d of (v.dx || [])) mix[dxCategory(d)]++;
   const tot = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
   const colors = { D: 'var(--acc)', V: '#db2777', L: '#d97706', A: '#7c3aed' };
@@ -454,7 +455,7 @@ function drugCard(d, w) {
   if (dd) calc = `<div class="calc">${w} kg → <b>${esc(dd.text)}</b>${dd.capped ? ' <span class="badge">capped at max ' + esc(d.max) + '</span>' : ''} <small>(${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ', max ' + esc(d.max) : ''})</small></div>`;
   if (w && d.bands) { const b = d.bands.find(([a, z]) => w >= a && w < z); if (b) calc = `<div class="calc">${w} kg → <b>${b[2]}</b></div>`; }
   return `<details class="drug"><summary><b>${esc(d.name)}</b> <small>${esc(d.cls)}</small>${calc}</summary>
-  <p><b>Adult:</b> ${esc(d.adult)}</p>${d.peds ? `<p><b>Paediatric:</b> ${esc(d.peds)}</p>` : d.kg ? `<p><b>Weight-based:</b> ${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ' (max ' + d.max + ')' : ''}</p>` : ''}
+  <p><b>Adult:</b> ${esc(d.adult)}</p>${d.peds ? `<p><b>Paediatric:</b> ${esc(d.peds)}</p>` : d.kg ? `<p><b>Weight-based:</b> ${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ' (max ' + esc(d.max) + ')' : ''}</p>` : ''}
   ${d.notes ? `<p><b>Notes:</b> ${esc(d.notes)}</p>` : ''}${d.monitor ? `<p><b>Monitor:</b> ${esc(d.monitor)}</p>` : ''}<button class="btn xs ghost" data-act="drugedit" data-id="${d.id}">Edit</button></details>`;
 }
 const drugForm = d => `<h3>${d ? 'Edit' : 'Add'} drug</h3><div class="form"><label>Name<input id="d_name" value="${esc(d?.name || '')}"></label><label>Class<input id="d_cls" value="${esc(d?.cls || '')}"></label>

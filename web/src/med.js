@@ -10,7 +10,13 @@ const MED_SECS = [['calc', 'Calculators'], ['form', 'Formulary'], ['round', 'War
 const MED_ROUTES = ['PO', 'IV', 'IM', 'SC', 'SL', 'PR', 'Nebulised', 'Inhaled', 'Topical', 'Other'];
 const MED_FREQS = ['OD', 'BD', 'TDS', 'QID', 'q4h', 'q6h', 'q8h', 'q12h', 'HS', 'SOS', 'STAT', 'Infusion', 'Other'];
 let medIdent = false, medIdentKey = null, medDxSel = [];
-function medReset() { medIdent = false; medIdentKey = null; }
+function medReset() { medIdent = false; medIdentKey = null; medClearPrint(); }
+/* A discharge print never lingers in the DOM: cleared after printing, on leaving the route and on lock. */
+function medClearPrint() { const p = typeof document !== 'undefined' ? document.getElementById('print') : null; if (p && p.dataset.src === 'med') { p.innerHTML = ''; delete p.dataset.src; } }
+const MED_IDENT_OFF = '<p class="tiny muted" id="md_identhint">De-identified by default: the print shows age/sex and an internal reference, not name or UHID.</p>';
+const MED_IDENT_ON = '<p class="small warn" id="md_identhint">Identifiable: name and UHID will be printed. Keep the printout within the clinical team.</p>';
+/* "include identifiers" is for one print only: switched off again after each print and after saving. */
+function medIdentOff() { medIdent = false; const c = document.getElementById('md_ident'); if (c) c.checked = false; const h = document.getElementById('md_identhint'); if (h) h.outerHTML = MED_IDENT_OFF; }
 
 const medPid = () => (ROUTE.q.p && P(ROUTE.q.p) ? ROUTE.q.p : '');
 const medHref = o => '#/med?' + new URLSearchParams(Object.fromEntries(Object.entries(Object.assign({ s: ROUTE.q.s || 'calc', p: medPid() }, o)).filter(([, v]) => v)));
@@ -23,7 +29,7 @@ const medDxOpts = () => { const pk = medPack(), cats = pk.dxCategories || {}; re
 const medDxChips = () => medDxSel.length ? medDxSel.map((d, i) => `<span class="tag">${esc(d.name)}${d.icd10 ? ' · ICD-10 ' + esc(d.icd10) : ''} <button type="button" class="link" data-act="meddxrm" data-i="${i}" aria-label="Remove">×</button></span>`).join('') : '<span class="small muted">None added</span>';
 const medDxPicker = () => `<label>Diagnosis (ICD-10)<select id="m_dxs"><option value="">Choose…</option>${medDxOpts()}</select></label>
   <div class="btnrow"><button type="button" class="btn sm ghost" data-act="meddxadd">+ Add diagnosis</button></div><div id="m_dxl" class="meddx">${medDxChips()}</div>`;
-const medDxText = dx => (dx || []).map(d => esc(d.name) + (d.icd10 ? ' <span class="tag">' + esc(d.icd10) + '</span>' : '')).join(', ');
+const medDxText = dx => medDxList(dx).map(d => esc(d.name) + (d.icd10 ? ' <span class="tag">' + esc(d.icd10) + '</span>' : '')).join(', ');
 ACT.meddxadd = () => { const i = val('m_dxs'); if (i === '') return toast('Choose a diagnosis'); const d = medPack().diagnoses[+i]; if (!d) return; if (!medDxSel.some(x => x.name === d.name)) medDxSel.push({ name: d.name, icd10: d.icd10 || '' }); $('#m_dxl').innerHTML = medDxChips(); $('#m_dxs').value = ''; };
 ACT.meddxrm = el => { medDxSel.splice(+el.dataset.i, 1); $('#m_dxl').innerHTML = medDxChips(); };
 
@@ -43,7 +49,7 @@ const MEDV = {};
 
 /* ---------- 1. Calculators ---------- */
 MEDV.calc = () => {
-  const C = medPack().calculators || {}, id = C[ROUTE.q.c] ? ROUTE.q.c : '';
+  const C = medPack().calculators || {}, id = typeof ROUTE.q.c === 'string' && Object.prototype.hasOwnProperty.call(C, ROUTE.q.c) ? ROUTE.q.c : '';
   if (!id) {
     $('#medbody').innerHTML = `<div class="card"><h3>Calculators</h3><div class="list">${Object.entries(C).map(([k, c]) => `<a class="li" href="#/med?s=calc&c=${encodeURIComponent(k)}"><div><b>${esc(c.full)}</b><small>${esc(String(c.src || '').split(/[.;]/)[0])}</small></div><span class="badge">open</span></a>`).join('')}</div></div>`;
     return;
@@ -60,7 +66,9 @@ MEDV.calc = () => {
   <div class="card form"><h3>Attach to a ward-round note</h3><p class="small muted">Adds this result to the patient's ward-round note for today (a new note is started if there is none).</p>
     ${medPtPick('m_apid')}<button class="btn sm" data-act="medcalcattach" data-c="${esc(id)}">Attach result</button></div>
   <a class="btn ghost sm" href="#/med?s=calc">← All calculators</a>`;
-  const f = () => { const r = medCalcResult(id); $('#mc_res').innerHTML = `<b id="mc_score">${esc(r.main)}</b>${r.band ? `<br><span id="mc_band">${esc(r.band)}</span>` : ''}`;
+  const f = () => { const chk = $$('.mcin[type=number]').map(e => medLabCheck(e.dataset.k, e.value)), bad = chk.find(x => x.err), warn = chk.filter(x => x.warn).map(x => x.warn);
+    if (bad) { $('#mc_res').innerHTML = `<b id="mc_score" class="err">${esc(bad.err)}</b>`; return; }
+    const r = medCalcResult(id); $('#mc_res').innerHTML = `${warn.length ? `<p class="small warn" id="mc_warn">${warn.map(esc).join('<br>')}</p>` : ''}<b id="mc_score">${esc(r.main)}</b>${r.band ? `<br><span id="mc_band">${esc(r.band)}</span>` : ''}`;
     if (gcs) { const vs = $('.mcin[data-k="v"]'); vs.disabled = $('#mc_intub').checked; } };
   $('#mcform').addEventListener('input', f); $('#mcform').addEventListener('change', f); f();
 };
@@ -73,6 +81,7 @@ function medCalcResult(id) {
 }
 ACT.medcalcattach = el => {
   const pid = val('m_apid'); if (!pid || !P(pid)) return toast('Choose a patient');
+  const bad = $$('.mcin[type=number]').map(e => medLabCheck(e.dataset.k, e.value)).find(x => x.err); if (bad) return toast(bad.err);
   const r = medCalcResult(el.dataset.c);
   if (/Incomplete/.test(r.main)) return toast('Complete the score first');
   const m = MD(), t = today();
@@ -104,7 +113,7 @@ MEDV.round = () => {
   const pid = medPid(), m = medData(D, false);
   if (!pid) { $('#medbody').innerHTML = `<div class="card form">${medPtPick()}</div>`; return; }
   const ex = ROUTE.q.e ? m.rounds.find(r => r.id === ROUTE.q.e && r.pid === pid) : null, o = (ex && ex.o) || {};
-  medDxSel = ex && Array.isArray(ex.dx) ? ex.dx.map(d => ({ name: d.name, icd10: d.icd10 || '' })) : [];
+  medDxSel = ex ? medDxList(ex.dx) : [];
   const notes = m.rounds.filter(r => r.pid === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)));
   const vit = r => { const v = r.o || {}, mp = medMAP(v.sbp, v.dbp); return [v.hr != null && 'HR ' + v.hr, v.sbp != null && 'BP ' + v.sbp + '/' + v.dbp + (mp ? ' (MAP ' + mp + ')' : ''), v.rr != null && 'RR ' + v.rr, v.spo2 != null && 'SpO2 ' + v.spo2 + '%', v.temp != null && 'T ' + v.temp + '°C', v.gcs != null && 'GCS ' + v.gcs].filter(Boolean).join(' · '); };
   $('#medbody').innerHTML = `<div class="card form">${medPtPick()}</div>
@@ -115,10 +124,10 @@ MEDV.round = () => {
     <label>Examination findings<textarea id="mr_ox" rows="2">${esc((ex && ex.ox) || '')}</textarea></label></fieldset>
     <fieldset><legend>A: Assessment</legend>${medDxPicker()}<label>Assessment (free text)<textarea id="mr_a" rows="2">${esc((ex && ex.a) || '')}</textarea></label></fieldset>
     <label>P: Plan<textarea id="mr_p" rows="3">${esc((ex && ex.p) || '')}</textarea></label>
-    ${ex && (ex.scores || []).length ? `<p class="small"><b>Scores:</b> ${ex.scores.map(esc).join('; ')}</p>` : ''}
+    ${ex && Array.isArray(ex.scores) && ex.scores.length ? `<p class="small"><b>Scores:</b> ${ex.scores.map(esc).join('; ')}</p>` : ''}
     <div class="actions">${ex ? `<a class="btn ghost" href="${esc(medHref({ e: '' }))}">Cancel</a>` : ''}<button class="btn" data-act="medrsave" data-id="${esc((ex && ex.id) || '')}">Save note</button></div></div>
-  <div class="card"><h3>Notes (newest first)</h3><div class="list" id="mr_list">${notes.map(r => `<div class="li" data-id="${esc(r.id)}"><div><b>${esc(fmt(r.date))}</b>${r.dx && r.dx.length ? ' · ' + medDxText(r.dx) : ''}
-    <small>${esc(vit(r))}</small>${r.s ? `<small>S: ${esc(r.s)}</small>` : ''}${r.a ? `<small>A: ${esc(r.a)}</small>` : ''}${r.p ? `<small>P: ${esc(r.p)}</small>` : ''}${(r.scores || []).length ? `<small>Scores: ${r.scores.map(esc).join('; ')}</small>` : ''}</div>
+  <div class="card"><h3>Notes (newest first)</h3><div class="list" id="mr_list">${notes.map(r => `<div class="li" data-id="${esc(r.id)}"><div><b>${esc(fmt(r.date))}</b>${medDxList(r.dx).length ? ' · ' + medDxText(r.dx) : ''}
+    <small>${esc(vit(r))}</small>${r.s ? `<small>S: ${esc(r.s)}</small>` : ''}${r.a ? `<small>A: ${esc(r.a)}</small>` : ''}${r.p ? `<small>P: ${esc(r.p)}</small>` : ''}${Array.isArray(r.scores) && r.scores.length ? `<small>Scores: ${r.scores.map(esc).join('; ')}</small>` : ''}</div>
     <div class="btnrow"><a class="btn xs ghost" href="${esc(medHref({ e: r.id }))}">Edit</a><button class="btn xs ghost danger" data-act="medrdel" data-id="${esc(r.id)}">Delete</button></div></div>`).join('') || empty('No notes yet')}</div></div>`;
 };
 ACT.medrsave = el => {
@@ -189,11 +198,11 @@ MEDV.chart = () => {
   const pid = medPid(), m = medData(D, false), t = today();
   if (!pid) { $('#medbody').innerHTML = `<div class="card form">${medPtPick()}</div>`; return; }
   const all = m.charts.filter(o => o.pid === pid).sort((a, b) => String(b.start).localeCompare(String(a.start)));
-  const act = all.filter(o => medOrderActive(o, t)), stop = all.filter(o => !medOrderActive(o, t));
+  const st = o => medOrderState(o, t), act = all.filter(o => st(o) === 'active'), sch = all.filter(o => st(o) === 'scheduled'), stop = all.filter(o => st(o) === 'stopped');
   const given = o => ((o.given && typeof o.given === 'object' && Array.isArray(o.given[t])) ? o.given[t] : []);
   const li = (o, on) => `<div class="li" data-id="${esc(o.id)}"><div><b>${esc(medOrderLine(o))}</b><small>From ${esc(fmt(o.start))}${o.stop ? ' to ' + esc(fmt(o.stop)) : ''}${o.note ? ' · ' + esc(o.note) : ''}</small>
-    ${on ? `<small class="mgiven">Given today: ${given(o).length ? given(o).map(esc).join(', ') : 'none yet'}</small>` : ''}</div>
-    <div class="btnrow">${on ? `<button class="btn xs" data-act="medgive" data-id="${esc(o.id)}">✓ Given</button><button class="btn xs ghost" data-act="medostop" data-id="${esc(o.id)}">Stop</button>` : ''}<button class="btn xs ghost danger" data-act="medodel" data-id="${esc(o.id)}" aria-label="Delete order">×</button></div></div>`;
+    ${on === true ? `<small class="mgiven">Given today: ${given(o).length ? given(o).map(esc).join(', ') : 'none yet'}</small>` : ''}</div>
+    <div class="btnrow">${on === 'sch' ? `<button class="btn xs ghost" data-act="medostop" data-id="${esc(o.id)}">Cancel</button>` : ''}${on === true ? `<button class="btn xs" data-act="medgive" data-id="${esc(o.id)}">✓ Given</button><button class="btn xs ghost" data-act="medostop" data-id="${esc(o.id)}">Stop</button>` : ''}<button class="btn xs ghost danger" data-act="medodel" data-id="${esc(o.id)}" aria-label="Delete order">×</button></div></div>`;
   $('#medbody').innerHTML = `<div class="card form">${medPtPick()}</div>
   <div class="card form"><h3>New order</h3><label>Drug (Medicine formulary)<select id="mo_f"><option value="">Other (type below)</option>${optList(medPack().formulary.map(d => [d.id, d.name]))}</select></label>
     <input id="mo_drug" placeholder="Drug name (if not in the list)" maxlength="80">
@@ -202,6 +211,7 @@ MEDV.chart = () => {
     <div class="grid2"><label>Stop (optional)<input id="mo_stop" type="date"></label><label>Note<input id="mo_note" maxlength="80" placeholder="optional"></label></div>
     <button class="btn" data-act="medoadd">Add order</button></div>
   <div class="card"><h3>Active (${act.length})</h3><div class="list" id="mo_active">${act.map(o => li(o, true)).join('') || empty('No active orders')}</div></div>
+  ${sch.length ? `<div class="card"><h3>Scheduled (${sch.length})</h3><div class="list" id="mo_sched">${sch.map(o => li(o, 'sch')).join('')}</div></div>` : ''}
   <div class="card"><h3>Stopped (${stop.length})</h3><div class="list" id="mo_stopped">${stop.map(o => li(o, false)).join('') || empty('None')}</div></div>`;
 };
 ACT.medoadd = () => {
@@ -212,7 +222,7 @@ ACT.medoadd = () => {
   MD().charts.push(Object.assign({ id: uid(), at: new Date().toISOString(), status: 'active', given: {} }, o)); Store.save(); toast('Order added'); render();
 };
 const medOrder = id => MD().charts.find(o => o.id === id);
-ACT.medgive = el => { const o = medOrder(el.dataset.id); if (!o) return; const t = today(); if (!o.given || typeof o.given !== 'object' || Array.isArray(o.given)) o.given = {}; o.given[t] = (Array.isArray(o.given[t]) ? o.given[t] : []).concat(medNow()); Store.save(); render(); };
+ACT.medgive = el => { const o = medOrder(el.dataset.id); if (!o) return; const t = today(); if (medOrderState(o, t) !== 'active') return toast(medOrderState(o, t) === 'scheduled' ? 'This order has not started yet' : 'This order is stopped'); if (!o.given || typeof o.given !== 'object' || Array.isArray(o.given)) o.given = {}; o.given[t] = (Array.isArray(o.given[t]) ? o.given[t] : []).concat(medNow()); Store.save(); render(); };
 ACT.medostop = el => { const o = medOrder(el.dataset.id); if (!o) return; o.status = 'stopped'; if (!o.stop || o.stop > today()) o.stop = today() < o.start ? o.start : today(); Store.save(); toast('Order stopped'); render(); };
 ACT.medodel = async el => { if (!(await uiConfirm('Delete this order?'))) return; const m = MD(); m.charts = m.charts.filter(o => o.id !== el.dataset.id); Store.save(); render(); };
 
@@ -223,14 +233,14 @@ MEDV.dis = () => {
   const saved = m.discharges.filter(r => r.pid === pid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const ex = ROUTE.q.e ? saved.find(r => r.id === ROUTE.q.e) : null;
   const rounds = m.rounds.filter(r => r.pid === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)));
-  const lastDx = (rounds.find(r => (r.dx || []).length) || {}).dx || [];
-  medDxSel = (ex ? ex.dx || [] : lastDx).map(d => ({ name: d.name, icd10: d.icd10 || '' }));
+  const lastDx = medDxList((rounds.find(r => medDxList(r.dx).length) || {}).dx);
+  medDxSel = ex ? medDxList(ex.dx) : lastDx;
   const meds = ex ? ex.meds || '' : m.charts.filter(o => o.pid === pid && medOrderActive(o, t)).map(medOrderLine).join('\n');
   const picks = rounds.filter(r => r.a).slice(0, 6);
   $('#medbody').innerHTML = `<div class="card form">${medPtPick()}</div>
   ${saved.length ? `<div class="card"><h3>Saved summaries</h3><div class="list">${saved.map(r => `<a class="li" href="${esc(medHref({ e: r.id }))}"><div><b>${esc(medRef(r))}</b><small>${esc(fmt(r.adm))} to ${esc(fmt(r.dis))}</small></div>${ex && ex.id === r.id ? '<span class="badge">open</span>' : ''}</a>`).join('')}</div>${ex ? `<a class="btn sm ghost" href="${esc(medHref({ e: '' }))}">+ New summary</a>` : ''}</div>` : ''}
   <div class="card form" id="md_form"><h3>${ex ? 'Edit ' + esc(medRef(ex)) : 'New discharge summary'}</h3>
-    <div class="grid2"><label>Admission date<input id="md_adm" type="date" max="${t}" value="${esc((ex && ex.adm) || '')}"></label><label>Discharge date<input id="md_dis" type="date" value="${esc((ex && ex.dis) || t)}"></label></div>
+    <div class="grid2"><label>Admission date<input id="md_adm" type="date" max="${t}" value="${esc((ex && ex.adm) || '')}"></label><label>Discharge date<input id="md_dis" type="date" max="${t}" value="${esc((ex && ex.dis) || t)}"></label></div>
     <fieldset><legend>Final diagnosis</legend>${medDxPicker()}</fieldset>
     <label>Course in hospital (write it yourself)<textarea id="md_course" rows="5">${esc((ex && ex.course) || '')}</textarea></label>
     ${picks.length ? `<p class="small muted">Insert a ward-round assessment:</p><div class="chips">${picks.map(r => `<button type="button" class="chip" data-act="medpick" data-id="${esc(r.id)}">${esc(fmt(r.date))}: ${esc(String(r.a).slice(0, 40))}${String(r.a).length > 40 ? '…' : ''}</button>`).join('')}</div>` : ''}
@@ -239,28 +249,36 @@ MEDV.dis = () => {
     <label>Advice<textarea id="md_adv" rows="2">${esc((ex && ex.advice) || '')}</textarea></label>
     <label>Follow-up<input id="md_fu" maxlength="200" value="${esc((ex && ex.followup) || '')}"></label>
     <label class="check"><input type="checkbox" id="md_ident" data-act="medident"${medIdent ? ' checked' : ''}> <span>Include identifiers (name, UHID) in this print only</span></label>
-    ${medIdent ? '<p class="small warn">Identifiable: name and UHID will be printed. Keep the printout within the clinical team.</p>' : '<p class="tiny muted">De-identified by default: the print shows age/sex and an internal reference, not name or UHID.</p>'}
+    ${medIdent ? MED_IDENT_ON : MED_IDENT_OFF}
     <div class="actions"><button class="btn ghost" data-act="mdprev">Preview</button><button class="btn ghost" data-act="mdprint">🖨 Print</button><button class="btn" data-act="mdsave" data-id="${esc((ex && ex.id) || '')}">Save</button></div>
     ${ex ? `<button class="btn xs ghost danger" data-act="mddel" data-id="${esc(ex.id)}">Delete summary</button>` : ''}</div>
   <div class="card" id="md_prev" hidden></div>`;
 };
 const medDisForm = id => ({ id: id || '', pid: medPid(), adm: val('md_adm'), dis: val('md_dis'), dx: medDxSel.slice(), course: $('#md_course').value.trim(), inv: $('#md_inv').value.trim(), meds: $('#md_meds').value.trim(), advice: $('#md_adv').value.trim(), followup: val('md_fu') });
-function medDisHTML(r) {
+function medDisHTML(r, leaks) {
   const s = medDischarge(r, P(r.pid), { ident: medIdent, dept: 'General Medicine' });
   const body = b => Array.isArray(b) ? `<ul>${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p style="white-space:pre-wrap">${esc(b)}</p>`;
   return `<h1>${esc(s.title)}</h1><table>${s.head.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     ${s.secs.map(([h, b]) => `<h2>${esc(h)}</h2>${body(b)}`).join('')}
-    <p style="margin-top:14px">${s.ident ? 'Contains patient identifiers.' : 'De-identified copy (reference ' + esc(medRef(r)) + ').'} Prepared ${esc(fmt(today()))}.</p><div class="sig"><span>Resident</span><span>Unit Head</span><span>Consultant</span></div>`;
+    <p style="margin-top:14px">${s.ident ? 'Contains patient identifiers.' : leaks && leaks.length ? 'Reference ' + esc(medRef(r)) + '. Free text may identify the patient (' + esc(leaks.join(', ')) + ').' : 'De-identified copy (reference ' + esc(medRef(r)) + ').'} Prepared ${esc(fmt(today()))}.</p><div class="sig"><span>Resident</span><span>Unit Head</span><span>Consultant</span></div>`;
 }
 const medDisCheck = r => { const e = medDischargeErr(r, today()); if (e) { toast(e); return false; } return true; };
 const medLeakWarn = r => { const l = medIdentLeaks(r, P(r.pid)); return !medIdent && l.length ? `<p class="small warn" id="md_leak">The patient's name or UHID appears in: ${esc(l.join(', '))}. Remove it for a de-identified copy.</p>` : ''; };
-ACT.mdprev = () => { const r = medDisForm(ROUTE.q.e); if (!medDisCheck(r)) return; const b = $('#md_prev'); b.hidden = false; b.innerHTML = `${medLeakWarn(r)}<div class="mdprint">${medDisHTML(r)}</div>`; b.scrollIntoView({ block: 'start' }); };
-ACT.mdprint = () => { const r = medDisForm(ROUTE.q.e); if (!medDisCheck(r)) return; $('#print').innerHTML = medDisHTML(r); window.print(); };
+ACT.mdprev = () => { const r = medDisForm(ROUTE.q.e); if (!medDisCheck(r)) return; const b = $('#md_prev'); b.hidden = false; b.innerHTML = `${medLeakWarn(r)}<div class="mdprint">${medDisHTML(r, medIdent ? [] : medIdentLeaks(r, P(r.pid)))}</div>`; b.scrollIntoView({ block: 'start' }); };
+ACT.mdprint = async () => {
+  const r = medDisForm(ROUTE.q.e); if (!medDisCheck(r)) return;
+  const leaks = medIdent ? [] : medIdentLeaks(r, P(r.pid));
+  if (leaks.length && !(await uiConfirm('The patient\'s name or UHID appears in: ' + leaks.join(', ') + '. This copy will not be de-identified. Print anyway?', { ok: 'Print anyway' }))) return;
+  const pr = $('#print'); pr.innerHTML = medDisHTML(r, leaks); pr.dataset.src = 'med';
+  addEventListener('afterprint', medClearPrint, { once: true });
+  window.print();
+  medIdentOff();
+};
 ACT.mdsave = el => {
   const r = medDisForm(el.dataset.id); if (!r.pid) return toast('Choose a patient'); if (!medDisCheck(r)) return;
   const m = MD(), ex = el.dataset.id ? m.discharges.find(x => x.id === el.dataset.id) : null;
   delete r.id;
-  if (ex) Object.assign(ex, r, { edited: new Date().toISOString() });
+  if (ex) { Object.assign(ex, r, { edited: new Date().toISOString() }); medIdentOff(); }
   else { const n = Object.assign({ id: uid(), at: new Date().toISOString() }, r); m.discharges.push(n); Store.save(); toast('Discharge summary saved'); return go(medHref({ e: n.id })); }
   Store.save(); toast('Discharge summary saved');
 };
@@ -269,7 +287,6 @@ ACT.medpick = el => { const r = MD().rounds.find(x => x.id === el.dataset.id); i
 ACT.medident = async el => {
   if (el.checked && !(await uiConfirm('Print the patient\'s name and UHID on this discharge summary? Only for this print.', { ok: 'Include' }))) { el.checked = false; return; }
   medIdent = el.checked;
-  const box = el.closest('label').nextElementSibling;
-  if (box) box.outerHTML = medIdent ? '<p class="small warn">Identifiable: name and UHID will be printed. Keep the printout within the clinical team.</p>' : '<p class="tiny muted">De-identified by default: the print shows age/sex and an internal reference, not name or UHID.</p>';
+  const box = $('#md_identhint'); if (box) box.outerHTML = medIdent ? MED_IDENT_ON : MED_IDENT_OFF;
   if (!$('#md_prev').hidden) ACT.mdprev();
 };
