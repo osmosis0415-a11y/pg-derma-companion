@@ -2,6 +2,18 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-09 — Thesis Studio (Beta)
+Turn on **More → Settings → Beta departments** to try it. Nothing changes for anyone who leaves Beta off.
+- **Thesis Studio** walks your thesis from protocol to bound copy:
+  - **Protocol builder** and **sample-size calculators** (single proportion, single mean, two proportions, two means, correlation). Each one shows its formula and source, so your guide or statistician can check it.
+  - **Questionnaire / CRF builder:** Likert, multiple choice, numbers, dates, body-map and photo fields, skip logic and auto-scoring. A form is frozen as a version once data entry starts.
+  - **Scale library:** free scales are built in. Copyrighted ones (e.g. DLQI, SF-36) appear only as "permission needed".
+  - **Consent form and patient information sheet** in English, Telugu and Hindi (get the Telugu and Hindi checked by a native speaker / your IEC), plus IEC and CTRI checklists.
+  - **Data entry on the phone, offline**, and printable paper forms with the same field codes.
+  - **Master chart and statistics:** descriptive stats, chi-square / Fisher, t-tests, Mann-Whitney, Wilcoxon, ANOVA / Kruskal-Wallis, Pearson / Spearman. The p-values were checked against SciPy. Tables, charts and a plain-sentence Results draft come from your numbers.
+  - **Thesis assembly** in university chapter order with Vancouver references, exported to **Word (.docx)** and **PDF**, and a thesis timeline with your university's deadlines.
+- **Privacy:** thesis data stays encrypted on your phone. Exports leave out names, UHID and phone unless you tick "include identifiers" for that one export.
+
 ## 2026-12-06 — Correct dates for after-midnight work
 - **Dates no longer slip back a day between midnight and 5:30 am.** A few places worked out the date in UK time (UTC) instead of Indian time, so anything done in the early hours got yesterday's date. Fixed in:
   - **Thesis:** patients auto-enrolled when you save Thesis setup now get the day they were registered as their enrolment date. Before, a patient registered at 1 am on 6 Dec was enrolled on 5 Dec, which shifted their follow-up visit dates and the Enrol_date column in the SPSS export. Patients already enrolled keep their dates, so check any you registered after midnight.
