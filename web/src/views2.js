@@ -453,10 +453,10 @@ function drugCard(d, w) {
   let calc = '';
   const dd = drugDose(d, w);
   if (dd) calc = `<div class="calc">${w} kg → <b>${esc(dd.text)}</b>${dd.capped ? ' <span class="badge">capped at max ' + esc(d.max) + '</span>' : ''} <small>(${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ', max ' + esc(d.max) : ''})</small></div>`;
-  if (w && d.bands) { const b = d.bands.find(([a, z]) => w >= a && w < z); if (b) calc = `<div class="calc">${w} kg → <b>${b[2]}</b></div>`; }
+  if (w && d.bands) { const b = d.bands.find(([a, z]) => w >= a && w < z); if (b) calc = `<div class="calc">${w} kg → <b>${esc(b[2])}</b></div>`; }
   return `<details class="drug"><summary><b>${esc(d.name)}</b> <small>${esc(d.cls)}</small>${calc}</summary>
   <p><b>Adult:</b> ${esc(d.adult)}</p>${d.peds ? `<p><b>Paediatric:</b> ${esc(d.peds)}</p>` : d.kg ? `<p><b>Weight-based:</b> ${kgSpan(d.kg)} ${esc(d.per)}${d.max ? ' (max ' + esc(d.max) + ')' : ''}</p>` : ''}
-  ${d.notes ? `<p><b>Notes:</b> ${esc(d.notes)}</p>` : ''}${d.monitor ? `<p><b>Monitor:</b> ${esc(d.monitor)}</p>` : ''}<button class="btn xs ghost" data-act="drugedit" data-id="${d.id}">Edit</button></details>`;
+  ${d.notes ? `<p><b>Notes:</b> ${esc(d.notes)}</p>` : ''}${d.monitor ? `<p><b>Monitor:</b> ${esc(d.monitor)}</p>` : ''}<button class="btn xs ghost" data-act="drugedit" data-id="${esc(d.id)}">Edit</button></details>`;
 }
 const drugForm = d => `<h3>${d ? 'Edit' : 'Add'} drug</h3><div class="form"><label>Name<input id="d_name" value="${esc(d?.name || '')}"></label><label>Class<input id="d_cls" value="${esc(d?.cls || '')}"></label>
 <label>Adult dose<input id="d_adult" value="${esc(d?.adult || '')}"></label><label>Paediatric dose<input id="d_peds" value="${esc(d?.peds || '')}"></label>

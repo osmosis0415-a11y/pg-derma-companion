@@ -270,7 +270,8 @@ ACT.mdprint = async () => {
   const leaks = medIdent ? [] : medIdentLeaks(r, P(r.pid));
   if (leaks.length && !(await uiConfirm('The patient\'s name or UHID appears in: ' + leaks.join(', ') + '. This copy will not be de-identified. Print anyway?', { ok: 'Print anyway' }))) return;
   const pr = $('#print'); pr.innerHTML = medDisHTML(r, leaks); pr.dataset.src = 'med';
-  addEventListener('afterprint', medClearPrint, { once: true });
+  /* delayed: some mobile browsers fire afterprint before the print dialog has captured the page */
+  addEventListener('afterprint', () => setTimeout(medClearPrint, 1500), { once: true });
   window.print();
   medIdentOff();
 };

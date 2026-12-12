@@ -172,7 +172,7 @@ await ev(`$('#md_ident').click()`); await sleep(400);
 await ev(`$('[data-act=mdprint]').click()`); await sleep(200);
 chk('include identifiers (confirmed): print shows name + UHID', await ev(`window.__printed===2 && /Ramesh Secretname/.test($('#print').textContent) && /UH-MED-4471/.test($('#print').textContent)`));
 chk('S5: identifiers switched off again after the print (checkbox unchecked)', await ev(`!$('#md_ident').checked && /De-identified by default/.test($('#md_identhint').textContent)`));
-await ev(`window.dispatchEvent(new Event('afterprint'))`); await sleep(100);
+await ev(`window.dispatchEvent(new Event('afterprint'))`); await sleep(1700); // clear is delayed 1.5 s so mobile print dialogs capture the page first
 chk('S2: #print cleared after printing', await ev(`$('#print').innerHTML===''`));
 await ev(`window.__dlgQueue=[false]; $('#md_adv').value='Review: UH-MED-4471 in OPD'; $('[data-act=mdprint]').click()`); await sleep(400);
 chk('S3: name in free text + identifiers off → asks, cancel = no print', await ev(`window.__printed===2 && $('#print').innerHTML===''`));

@@ -37,6 +37,8 @@ Everyone signs in with Google. New accounts appear in **More → Access requests
 
 | **Batch hub** (online, optional) | Firebase-backed (email or Google login): create or join your batch with a code, a **shared batch calendar** (seminars, journal clubs, postings, exams; weekly repeats; add to your phone calendar; share the week on WhatsApp) and **anonymous logbook comparison** (you vs batch average / median / top, per procedure and year). Only event details, display names and procedure *counts* are uploaded, never patient data |
 
+| **Beta departments** (More → Settings → Beta departments) | **General Medicine:** diagnoses with ICD-10, investigations, formulary, 11 calculators (qSOFA, CURB-65, GCS, MELD-Na…), ward round SOAP notes, ICU flowsheet, drug chart, de-identified discharge summary, and the MD Medicine NMC logbook. Other departments follow; see [docs/ROADMAP-departments.md](docs/ROADMAP-departments.md) |
+
 Phone gets a bottom nav with a central ＋ button; iPad and tablet (≥900 px) get a sidebar and a two-pane patient list and detail view.
 
 > ⚠️ The formulary is a personal quick reference. Verify every dose against current guidelines and the product label. The DLQI screen uses short item summaries for bedside use; for thesis data, use the official licensed DLQI form.

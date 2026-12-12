@@ -17,6 +17,7 @@ ok('malformed lists repaired, bad items dropped, good kept', (() => {
 })());
 
 /* ---------- dates, numbers ---------- */
+ok('malformed weights (non-string date / non-numeric kg) dropped', (() => { const db = { med: { weights: [{ id: 'w1', pid: 'p1', date: ['2026-01-01'], kg: 70 }, { id: 'w2', pid: 'p1', date: '2026-01-02', kg: '70' }, { id: 'w3', pid: 'p1', date: '2026-01-03', kg: 72 }] } }; const m = M.medData(db, false); return m.weights.length === 1 && m.weights[0].id === 'w3'; })());
 ok('medDateOk strict', M.medDateOk('2026-12-12') && !M.medDateOk('2026-02-30') && !M.medDateOk('12-12-2026') && !M.medDateOk(null));
 ok('medTimeOk', M.medTimeOk('08:30') && M.medTimeOk('23:59') && !M.medTimeOk('24:00') && !M.medTimeOk('8:30'));
 ok('medNum blank → null', M.medNum('hr', '').v === null && M.medNum('hr', undefined).v === null);

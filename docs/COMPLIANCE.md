@@ -26,7 +26,7 @@ This file is owned by the compliance agent. Rules are cited; nothing here is "Ve
 | Dept | Competencies | Status |
 |---|---|---|
 | MD DVL (`derma`) | Cognitive 22, psychomotor 14, affective 11 | All "verify with curriculum": the official PDF and page numbers have not been checked yet |
-| MD General Medicine (`medicine`) | Cognitive 15, affective 4, psychomotor 29; 32 logbook procedures (24 from the guideline with PI/PS level, 8 app additions); 5 postings; 7 medicine-specific rules | All "verify with curriculum" (read from the Medical Dialogues reproduction, not the NMC PDF). The guideline gives no procedure targets, so every target is null. Data: `web/src/depts/medicine-nmc.js`; review: `docs/review/W2-medicine-nmc.md` |
+| MD General Medicine (`medicine`) | Cognitive 15, affective 4, psychomotor 29; 32 logbook procedures (24 from the guideline with PI/PS level, 8 app additions); 5 postings; 7 medicine-specific rules | All "verify with curriculum" (read from the Medical Dialogues reproduction, not the NMC PDF). The guideline gives no procedure targets, so every target is null. Data: `web/src/depts/medicine-nmc.js`; review: `docs/review/W2-medicine-nmc.md`. **Wired in the app (12 Dec, Beta):** when Medicine is active, the logbook, targets, export and Home progress use these procedures; the entry form shows the expected role (Performed / Assisted / Observed, with the PI/PS level) as a hint; the printed logbook is titled "MD General Medicine" with Unit Head / PG Guide / Head of Department signature columns, and supervisor sign-off works as it does for Derma (signed means locked). Still "verify with curriculum" |
 
 ## Open items
 

@@ -17,6 +17,7 @@ function medData(db, create) {
   for (const r of m.rounds) { r.dx = medDxList(r.dx); r.scores = Array.isArray(r.scores) ? r.scores.filter(x => typeof x === 'string') : []; if (!medPlain(r.o)) r.o = {}; }
   for (const r of m.discharges) r.dx = medDxList(r.dx);
   for (const r of m.charts) r.given = medGiven(r.given);
+  m.weights = m.weights.filter(w => typeof w.date === 'string' && typeof w.kg === 'number' && isFinite(w.kg));
   return m;
 }
 const MED_BAD_KEYS = ['__proto__', 'constructor', 'prototype'];

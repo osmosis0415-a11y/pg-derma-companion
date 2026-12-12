@@ -2,6 +2,23 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-12 — General Medicine (Beta)
+Turn on **More → Settings → Beta departments**, then pick **General Medicine**. Dermatology users see no change.
+- **Medicine pack:** 83 diagnoses with ICD-10 codes, 38 investigations, a 39-drug formulary and 11 calculators (each drug and calculator shows its source), 48 NMC competencies and 32 logbook procedures with the expected role (Performed / Assisted / Observed), and 13 thesis scales (copyrighted ones are flagged as needing a licence). The competency and procedure lists are marked "verify with curriculum" until checked against the official NMC document.
+- **Medicine hub (More → Medicine):**
+  - **Calculators:** qSOFA, CURB-65, CHA2DS2-VASc, HAS-BLED, Child-Pugh, MELD, MELD-Na, GCS, NIHSS, Wells PE and DVT. GCS has an **Intubated (VT)** option, and lab inputs warn you if a value looks like the wrong unit.
+  - **Formulary** for Medicine drugs, with sources.
+  - **Ward round notes** in SOAP format, with an ICD-10 diagnosis picker.
+  - **ICU flowsheet:** works out MAP, the 24-hour fluid balance and urine output in ml/kg/h.
+  - **Drug chart:** active, scheduled and stopped orders. "Given" times you tick on two phones are merged, not overwritten.
+  - **Discharge summary:** prints without name or UHID by default. Tick "include identifiers" for one print only. You get a warning if you type a name or UHID into the text.
+- When Medicine is active, the **logbook, targets, export and Home progress** use the Medicine procedures. Adding a logbook entry shows the expected role for that procedure, and the printed logbook is headed "MD General Medicine" with a Head of Department signature column.
+- **Also fixed for everyone:**
+  - The formulary now shows a single weight-based value as one number (e.g. "0.2 mg/kg") instead of "0.2–0.2".
+  - Deleting a patient now also deletes their Medicine notes, flowsheet, drug chart and discharge summaries.
+  - The print area is cleared when the app locks.
+- **Privacy:** all Medicine records stay encrypted on your phone. Nothing goes to any server.
+
 ## 2026-12-09 — Thesis Studio (Beta)
 Turn on **More → Settings → Beta departments** to try it. Nothing changes for anyone who leaves Beta off.
 - **Thesis Studio** walks your thesis from protocol to bound copy:
