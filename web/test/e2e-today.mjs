@@ -1,4 +1,4 @@
-// Today dashboard (home layout "today"): greeting, streak + goal, spot diagnosis of the day, quick capture, upcoming, knowledge feed.
+// Today dashboard (home layout "today"): greeting, streak + goal, spot diagnosis of the day, quick capture, upcoming, and the daily knowledge feed (#kfeed).
 // Run like the other e2e tests: serve dist/ on :8765 and start headless Chrome with --remote-debugging-port=9333.
 // Screenshots at phone width, light and dark: /tmp/today-light.png, /tmp/today-dark.png
 import fs from 'fs';
@@ -39,19 +39,12 @@ await ev(`D.patients.push({id:'p1',uhid:'A-1',name:'Asha',buckets:['Routine'],dx
   D.journal=[{id:'j_1',h:'Dermoscopy of borderline tuberculoid leprosy',s:'Yellow-orange structureless areas with fewer follicular openings help tell BT patches from tinea.',k:['Point one','Point two'],top:'Leprosy',lvl:'Study',j:'Indian J Dermatol',yr:'2026',au:'Rao A'}];
   location.hash='#/home'`); await sleep(500);
 chk('upcoming: overdue, today and the batch seminar', await ev(`$$('.td-chip.od').length===1 && $$('.td-chip.now').length===1 && $('.td-chips').textContent.includes('Seminar: Bullous disorders')`));
-chk('feed mixes the journal digest and three one-liners', await ev(`$$('.td-post').length===4 && !!$('.td-post[data-id="j_1"]')`));
-await ev(`$('[data-act=todaymore][data-id="j_1"]').click()`); await sleep(100);
-chk('key points open', await ev(`$('.td-drawer').textContent.includes('Point two')`));
-await ev(`$('[data-act=todayfeed][data-f=pearl]').click()`); await sleep(100);
-chk('One-liners filter', await ev(`$$('.td-post').length===3`));
-await ev(`$('[data-act=todayfeed][data-f=saved]').click()`); await sleep(100);
-chk('Saved filter empty state', await ev(`$('.td-empty').textContent.includes('No saved posts yet')`));
-await ev(`$('[data-act=todayfeed][data-f=all]').click()`); await sleep(100);
-await ev(`$('[data-act=todaysave][data-id="j_1"]').click(); $$('[data-act=todaysave][data-k=p]')[0].click()`); await sleep(100);
-chk('save uses the Journal and Study saved lists', await ev(`!!D.jr.saved.j_1 && Object.keys(D.study.saved).length>=1`));
-await ev(`$('[data-act=todayfeed][data-f=saved]').click()`); await sleep(100);
-chk('Saved filter lists them', await ev(`$$('.td-post').length>=2`));
-await ev(`TodayUI.feed='all'; render(); $('[data-act=todayphoto]').click()`); await sleep(200);
+chk('Today carries the daily knowledge feed', await ev(`!!$('#tdy #kfeed') && $$('#kfeed .kpost').length===1 && $('#kfeed .kpearl').textContent.includes('Point one')`));
+await ev(`$('#kfeed [data-act=hfeed][data-v=saved]').click()`); await sleep(100);
+chk('feed Saved empty state', (await ev(`$('#kfeed .kempty')?.textContent||''`)).includes('No saved posts yet'));
+await ev(`$('#kfeed [data-act=hfeed][data-v=all]').click(); $('#kfeed [data-act=hsave]').click()`); await sleep(100);
+chk('feed save keeps the post in the Journal saved list', await ev(`!!D.jr.saved.j_1 && !!$('#tdy')`));
+await ev(`render(); $('[data-act=todayphoto]').click()`); await sleep(200);
 chk('Add photo offers recent visits', await ev(`$('#sheet').classList.contains('open') && !!$('#sheet a[href="#/cam/v1"]')`));
 await ev(`closeSheet()`);
 chk('no horizontal overflow at 360 px', await ev(`document.documentElement.scrollWidth<=360`));

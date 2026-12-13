@@ -110,7 +110,6 @@ function vHome() {
   </section>`;
   main().innerHTML = `${heroHTML}
   ${homeNudgesHTML(t)}
-  ${AppCfg.home === 'classic' && typeof Journal !== 'undefined' && Journal.items().length ? (() => { const jn = Journal.fresh().length, j0 = Journal.items()[0]; return `<a class="card jhome" href="#/journal"><span class="jhi">${ic('news')}</span><span class="sh"><b>Journal digest${jn ? ' · ' + jn + ' new' : ''}</b><small class="muted">${esc(j0.h)}</small></span>›</a>`; })() : ''}
   <section class="card today"><div class="row between"><h3>Today</h3><a class="link" href="#/cal">See all ›</a></div>
     ${due.length ? `<p class="small muted">${due.length} due${overdue ? ` · <b class="od">${overdue} overdue</b>` : ''}</p><div class="tlist">${due.slice(0, 4).map(d => `<a class="ti" href="${d.href}"><span class="tic k-${d.kind}">${ic(kindIc[d.kind] || 'calendar')}</span><span class="tib"><b>${esc(d.title)}</b><small>${esc(d.sub || '')}</small></span><small class="${d.date < t ? 'od' : 'muted'}">${d.date < t ? fmt(d.date) : 'Today'}</small></a>`).join('')}</div>`
       : `<p class="muted small">Nothing due today. Follow-ups, thesis visits and report tracing show up here.</p>`}</section>
@@ -120,6 +119,7 @@ function vHome() {
     ${prog('#/inv', 'flask', 'Reports to trace', invOpen, 0, invOpen ? invOpen + ' open' : 'All clear')}
   </section>
   <div class="quick">${quick.map(([h, i, l]) => `<a href="${h}"><span>${ic(i)}</span>${esc(l)}</a>`).join('')}</div>
+  ${typeof homeFeedHTML === 'function' ? homeFeedHTML() : ''}
   ${D.batch ? `<section class="card batchrow"><div class="row between"><h3>${esc(D.batch.name || 'Your batch')}</h3><a class="link" href="#/batch">Open ›</a></div>
     <div class="row between"><span class="small muted">${online.length ? online.length + ' online · ' + esc(online.slice(0, 3).map(m => (m.name || '').split(' ')[0]).join(', ')) : 'No one online right now'}${unread ? ' · ' + unread + ' new messages' : ''}</span>
     ${typeof Calls !== 'undefined' && Calls.allowed && online.length ? `<a class="btn sm ghost" href="#/batch?t=mem">${ic('video')} Call</a>` : ''}</div></section>`
@@ -139,9 +139,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-bdot
 
 /* ---------- HOME: "Today" dashboard (Clinical theme, designed in Google Stitch) ----------
    Greeting, study streak + daily card goal, spot diagnosis of the day (from the study bank), quick capture,
-   what is due in the next 7 days, and a daily knowledge feed (journal digests + one-liners from the study bank).
+   what is due in the next 7 days, and the daily knowledge feed (homeFeedHTML in journal.js).
    Everything shown comes from data already on the phone; nothing new is uploaded. */
-const TodayUI = { feed: 'all', open: {} };
 const todayHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 /* The day's spotter stays the same all day on this phone (its id is kept in localStorage; it is study-bank content, not patient data). */
 function todaySpot() {
@@ -153,33 +152,6 @@ function todaySpot() {
   return { x, k, n: all.indexOf(x) + 1 };
 }
 const todaySpotSet = o => { const c = todaySpot(); if (c) localStorage.setItem('pgd_today_spot', JSON.stringify(Object.assign(c.k, o))); };
-/* Three one-liners a day, the same three all day, moving on through the bank. */
-function todayPearls() {
-  const all = Study.all().filter(x => x.t === 'pearl'); if (!all.length) return [];
-  const start = todayHash(today()) % all.length;
-  return [0, 1, 2].slice(0, all.length).map(i => all[(start + i) % all.length]);
-}
-function todayFeedItems() {
-  const js = typeof Journal !== 'undefined' ? Journal.st() : { saved: {} }, ss = Study.st();
-  const jItem = x => ({ k: 'j', id: x.id, title: x.h, meta: (typeof Journal !== 'undefined' && Journal.cite(x)) || x.top, tag: x.lvl || 'Digest', body: x.s, more: x.k || [], img: x.img, cap: x.imgCap || x.top, saved: !!js.saved[x.id] });
-  const pItem = x => ({ k: 'p', id: x.id, title: x.top + ' · one-liner', meta: x.r || 'PG Derma study bank', tag: 'Pearl', body: x.p, more: [], saved: !!ss.saved[x.id] });
-  const jAll = typeof Journal !== 'undefined' ? Journal.items() : [];
-  if (TodayUI.feed === 'saved') return jAll.filter(x => js.saved[x.id]).map(jItem).concat(Study.all().filter(x => x.t === 'pearl' && ss.saved[x.id]).map(pItem));
-  const j = TodayUI.feed === 'pearl' ? [] : jAll.slice(0, 4).map(jItem), p = TodayUI.feed === 'journal' ? [] : todayPearls().map(pItem);
-  const out = []; for (let i = 0; i < Math.max(j.length, p.length); i++) { if (j[i]) out.push(j[i]); if (p[i]) out.push(p[i]); }
-  return out;
-}
-function todayPostHTML(x) {
-  const open = !!TodayUI.open[x.id];
-  return `<article class="card td-post" data-id="${esc(x.id)}">
-    <header class="td-ph"><div><h3>${esc(x.title)}</h3><small class="muted">${esc(x.meta)}</small></div><span class="td-tag">${esc(x.tag)}</span></header>
-    ${x.img ? `<img class="td-img" src="${esc(x.img)}" alt="${esc(x.cap)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-    <p class="td-read${x.more.length && !open ? ' clamp' : ''}">${esc(x.body)}</p>
-    ${x.more.length && open ? `<div class="td-drawer"><b>Key points</b><ul>${x.more.map(m => `<li>${esc(m)}</li>`).join('')}</ul><a class="link small" href="#/journal">Open in Journal digest ›</a></div>` : ''}
-    <footer class="td-pf">${x.more.length ? `<button class="td-link" data-act="todaymore" data-id="${esc(x.id)}" aria-expanded="${open}">${open ? 'Hide key points' : 'Read key points'}</button>` : '<span></span>'}
-      <span><button class="td-ib${x.saved ? ' on' : ''}" data-act="todaysave" data-k="${x.k}" data-id="${esc(x.id)}" aria-pressed="${x.saved}" aria-label="${x.saved ? 'Remove from saved' : 'Save'}">${ic(x.saved ? 'bookmarkfill' : 'bookmark')}</button><button class="td-ib" data-act="todayshare" data-k="${x.k}" data-id="${esc(x.id)}" aria-label="Share">${ic('share')}</button></span></footer>
-  </article>`;
-}
 function vToday() {
   const t = today(), due = dueItems(7), unread = typeof Chat !== 'undefined' ? Chat.unread() : 0, dueNow = due.filter(d => d.date <= t).length;
   setTitle('PG Derma', false, `<a class="icon topic" href="#/cal" aria-label="Reminders due">${ic('bell')}${nbadge(dueNow)}</a><a class="icon topic" href="#/batch?t=chat" aria-label="Batch discussion">${ic('chat')}${nbadge(unread)}</a>`);
@@ -193,7 +165,6 @@ function vToday() {
   const kindIc = { rem: 'bell', thesis: 'grad', inv: 'flask', batch: 'users' };
   const when = d => d.date < t ? 'overdue' : d.date === t ? 'Today' : new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', daysBetween(t, d.date) < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
   const chips = due.slice(0, 6).map(d => `<a class="td-chip${d.date < t ? ' od' : d.date === t ? ' now' : ''}" href="${d.href}">${ic(kindIc[d.kind] || 'calendar')}<span>${esc(d.title)} · ${esc(when(d))}</span></a>`).join('');
-  const feed = todayFeedItems(), fchip = (f, l) => `<button class="td-fchip${TodayUI.feed === f ? ' on' : ''}" data-act="todayfeed" data-f="${f}" aria-pressed="${TodayUI.feed === f}">${l}</button>`;
   main().innerHTML = `<div class="tdy" id="tdy">
   <section class="td-hello"><small>${esc(dateLine)}</small><h2>${esc(hello)}</h2></section>
   ${homeNudgesHTML(t)}
@@ -210,28 +181,11 @@ function vToday() {
     <button class="card" data-act="todayphoto"><span>${ic('camera')}</span><b>Add photo</b></button></div></section>
   <section aria-labelledby="td-uh"><div class="row between"><h3 id="td-uh" class="td-h">Upcoming</h3><a class="link small" href="#/cal">See all ›</a></div>
     <div class="td-chips">${chips || '<span class="td-chip none">Nothing due in the next 7 days</span>'}${due.length > 6 ? `<a class="td-chip" href="#/cal">+${due.length - 6} more</a>` : ''}</div></section>
-  <section aria-labelledby="td-fh"><h3 id="td-fh" class="td-h">Daily knowledge feed</h3>
-    <div class="td-fchips" role="group" aria-label="Feed filter">${fchip('all', 'All')}${fchip('journal', 'Journal digest')}${fchip('pearl', 'One-liners')}${fchip('saved', 'Saved')}</div>
-    <div class="td-feed">${feed.map(todayPostHTML).join('') || (TodayUI.feed === 'saved'
-      ? `<div class="card td-empty">${ic('bookmark')}<b>No saved posts yet</b><small class="muted">Tap the bookmark on any digest or one-liner to keep it for exam revision.</small></div>`
-      : `<div class="card td-empty">${ic('news')}<b>No journal digests yet</b><small class="muted">New papers appear here once they are published. <a class="link" href="#/feed">Open the study feed ›</a></small></div>`)}</div></section>
+  ${typeof homeFeedHTML === 'function' && homeFeedHTML() || `<section aria-labelledby="td-fh"><h3 id="td-fh" class="td-h">Daily knowledge feed</h3><div class="card td-empty">${ic('news')}<b>No journal digests yet</b><small class="muted">New papers appear here once they are published. <a class="link" href="#/feed">Open the study feed ›</a></small></div></section>`}
   </div>`;
 }
 ACT.todayreveal = () => { todaySpotSet({ rev: 1 }); vToday(); };
 ACT.todaygrade = el => { const c = todaySpot(); if (!c || c.k.ok != null) return; const ok = el.dataset.ok === '1'; todaySpotSet({ ok: ok ? 1 : 0 }); const hit = Study.touch(c.x, ok); vToday(); if (hit && typeof studyCelebrate === 'function') studyCelebrate(); };
-ACT.todayfeed = el => { TodayUI.feed = el.dataset.f; vToday(); };
-ACT.todaymore = el => { TodayUI.open[el.dataset.id] = !TodayUI.open[el.dataset.id]; vToday(); };
-ACT.todaysave = el => {
-  const id = el.dataset.id, s = el.dataset.k === 'j' ? Journal.st() : Study.st();
-  if (s.saved[id]) delete s.saved[id]; else s.saved[id] = 1; Store.save();
-  if (TodayUI.feed === 'saved') return vToday();
-  const on = !!s.saved[id]; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Remove from saved' : 'Save'); el.innerHTML = ic(on ? 'bookmarkfill' : 'bookmark'); toast(on ? 'Saved' : 'Removed from saved');
-};
-ACT.todayshare = el => {
-  const x = el.dataset.k === 'j' ? Journal.byId(el.dataset.id) : Study.byId(el.dataset.id); if (!x) return;
-  const txt = (el.dataset.k === 'j' ? `${x.h}\n\n${x.s}` : x.p) + '\n' + location.origin + location.pathname;
-  if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
-};
 /* Photos belong to a visit: pick one of the latest visits, or add a new case first. */
 ACT.todayphoto = () => {
   const vs = [...D.visits].sort((a, b) => (b.created || b.date).localeCompare(a.created || a.date)).filter(v => P(v.pid)).slice(0, 5);
