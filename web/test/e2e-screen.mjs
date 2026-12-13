@@ -8,7 +8,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); let fails = 0; const ch
 const t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(t => t.type === 'page');
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pend = new Map(), errs = [];
-ws.onmessage = m => { const d = JSON.parse(m.data); const cb = typeof d.id === 'number' ? pend.get(d.id) : undefined; if (cb) { pend.delete(d.id); cb(d); } if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description); };
+ws.onmessage = m => { const d = JSON.parse(m.data); const cb = typeof d.id === 'number' ? pend.get(d.id) : undefined; if (typeof cb === 'function') { pend.delete(d.id); cb(d); } if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description); };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => { const r = (await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })).result; if (r.exceptionDetails) errs.push('EVAL: ' + (r.exceptionDetails.exception?.description || '').slice(0, 300)); return r.result?.value; };
 const SHOTS = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-screen-'));
