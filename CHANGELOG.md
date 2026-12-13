@@ -3,7 +3,7 @@
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
 ## 2026-12-13 — Systematic review screening (Beta)
-Open it from **Profile → SR screening**. Built for the DERMACON 2027 Dermatology AI Hackathon.
+Open it from **Profile → SR screening**. **For now only the admin account sees it**, while it's tested on a real phone. It opens to everyone in a later update. Built for the DERMACON 2027 Dermatology AI Hackathon.
 - **Title-and-abstract screening** for a systematic review, with AI as a second reader and you making every decision.
 - **Start from a derma template** (JAK inhibitors in vitiligo, biologics in psoriasis, tranexamic acid in melasma, low-dose isotretinoin in acne) or a blank review. You can edit every PICO and design criterion.
 - **Add records** by searching PubMed in the app, or from a file: RIS (Embase, Scopus, Web of Science, Zotero, Rayyan), PubMed XML or CSV. Duplicates (same PMID, DOI or title) are marked automatically.

@@ -2,6 +2,9 @@
    Engine: screen-core.js. Data lives in the encrypted vault (D.screen) and syncs like the rest.
    Network: PubMed E-utilities (search) and the Gemini API (screening), both only on a button tap, and both
    receive ONLY public bibliographic text (title + abstract). The API key stays on this device (D.screenKey is LOCAL_ONLY: never in Drive sync). */
+/* Admin-only while Sriram tests it on his phone. Set to false to open SR screening to every resident. */
+const SCREEN_ADMIN_ONLY = true;
+const screenOn = () => !SCREEN_ADMIN_ONLY || (typeof amAdmin === 'function' && amAdmin());
 const SC = () => { if (!D.screen || !Array.isArray(D.screen.projects)) D.screen = { projects: [] }; return D.screen; };
 const scP = id => SC().projects.find(p => p.id === id);
 const SC_TABS = [['setup', 'Setup'], ['records', 'Records'], ['ai', 'AI screen'], ['review', 'Review'], ['conflicts', 'Two reviewers'], ['prisma', 'PRISMA'], ['accuracy', 'Accuracy']];
@@ -14,6 +17,7 @@ const scNum = x => x == null ? '—' : (Math.round(x * 100) / 100).toFixed(2);
 let SC_RUN = null; /* {pid, pv, stop, done, total, errs} */
 
 function vScreen() {
+  if (!screenOn()) return go('#/more');
   const id = ROUTE.id;
   if (!id) return scList();
   const pj = scP(id); if (!pj) return go('#/screen');

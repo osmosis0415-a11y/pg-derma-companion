@@ -49,7 +49,12 @@ await send('Page.navigate', { url: 'http://localhost:8765/' }); await sleep(1500
 await ev(`$('#pin').value='1234';$('#pin2').value='1234';$('#unlock').click()`); await sleep(2000);
 
 await ev(`location.hash='#/more'`); await sleep(400);
-chk('Profile has SR screening tile', await ev(`!!document.querySelector('a.tile[href="#/screen"]')`));
+chk('non-admin: no SR screening tile', !(await ev(`!!document.querySelector('a.tile[href="#/screen"]')`)));
+await ev(`location.hash='#/screen'`); await sleep(400);
+chk('non-admin: screening route sends you back', (await ev('location.hash')) === '#/more');
+await ev(`Gate.cached = Object.assign({}, Gate.cached || {}, { email: ADMIN_EMAILS[0] }); location.hash='#/home'`); await sleep(300);
+await ev(`location.hash='#/more'`); await sleep(400);
+chk('admin: Profile has SR screening tile', await ev(`!!document.querySelector('a.tile[href="#/screen"]')`));
 await ev(`location.hash='#/screen'`); await sleep(400);
 chk('list shows 4 derma templates', (await ev(`$$('[data-act=scnew][data-tpl]').length`)) === 4);
 await ev(`$('[data-act=scpractice]').click()`); await sleep(500);
@@ -126,6 +131,7 @@ chk('no javascript: links', !(await ev(`[...document.querySelectorAll('#main a')
 /* persists through lock/unlock (encrypted vault) */
 await ev(`Store.flush().then(()=>lockApp(true))`); await sleep(800);
 await ev(`$('#pin').value='1234'; $('#unlock').click()`); await sleep(2000);
+await ev(`Gate.cached = Object.assign({}, Gate.cached || {}, { email: ADMIN_EMAILS[0] })`);
 chk('review survives lock/unlock', (await ev(`D.screen.projects[0].records.length`)) === 12 && (await ev(`D.screenKey`)) === 'TESTKEY-123');
 chk('no app errors', errs.length === 0, errs);
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
