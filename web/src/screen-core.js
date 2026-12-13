@@ -8,7 +8,9 @@ const ScreenCore = (function () {
 /* ---------- small helpers ---------- */
 const clip = (s, n) => { s = String(s == null ? '' : s).trim(); return s.length > n ? s.slice(0, n) : s; };
 const rid = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const untag = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+/* Strip markup until none is left (a single pass can leave nested fragments), then decode entities. Output is always esc()-ed when shown. */
+const stripTags = s => { let prev; s = String(s || ''); do { prev = s; s = s.replace(/<[^<>]*>/g, ''); } while (s !== prev); return s; };
+const untag = s => stripTags(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
   .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
   .replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 function tagAll(xml, tag) { const re = new RegExp('<' + tag + '(\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>', 'g'), out = []; let m; while ((m = re.exec(xml))) out.push({ attr: m[1] || '', body: m[2] }); return out; }
