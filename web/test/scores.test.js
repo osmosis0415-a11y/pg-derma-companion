@@ -45,3 +45,8 @@ eq('no weight',null,drugDose(mtx,0));eq('no kg',null,drugDose({kg:null},60));
 /* VASI: a negative hand-unit entry can't pull the score below 0; total capped at 100 */
 a('VASI negative hu ignored',1,SCORES.VASI.calc({hands:{hu:-5,dp:100},trunk:{hu:1,dp:100}}));
 a('VASI capped 100',100,SCORES.VASI.calc({trunk:{hu:80,dp:100},le:{hu:40,dp:100}}));
+/* Slit-skin smear BI: each site held to Ridley 0–6; blanks/non-numbers ignored (2026-12-13) */
+a('BI mean',3,biCalc(['2','4','','3']));a('BI clamps >6',4,biCalc(['10','2']));a('BI clamps <0',1,biCalc(['-2','2']));
+eq('BI all blank',null,biCalc(['','',null]));a('BI ignores text',2,biCalc(['2','abc']));
+/* Isotretinoin: target-reached flag */
+eq('iso reached',true,isoCalc(60,40,7200,120).reached);eq('iso not reached',false,isoCalc(60,40,3600,120).reached);eq('iso no weight',false,isoCalc(0,40,0,120).reached);

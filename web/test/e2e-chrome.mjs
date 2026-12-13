@@ -191,4 +191,28 @@ await ev(`window.__dlgDefault=true; ACT.delpt({dataset:{id:'${pid}'}})`); await 
 chk('cascade delete', await ev(`!D.patients.some(p=>p.id==='${pid}') && !D.photos.some(x=>x.pid==='${pid}') && !D.scores.length`));
 chk('photo blobs gone', await ev(`IDB.keys('photos').then(k=>k.length===0)`));
 
+// 2026-12-13: quick add against an existing UHID keeps G6PD / allergy flags; typed-but-not-added diagnosis is saved
+await ev(`location.hash='#/add'`); await sleep(400);
+await ev(`$('#q_uhid').value='SAFE-1';$('[data-group=q_flags] [data-v="G6PD deficient"]').click();$('[data-group=q_all] [data-v=Sulfa]').click();$('[data-act=qasave][data-then=open]').click()`); await sleep(600);
+await ev(`location.hash='#/add?r=1'`); await sleep(400);
+await ev(`$('#q_uhid').value='safe-1';$('#q_uhid').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('existing-UHID note shows kept flags', await ev(`$('#exnote').textContent.includes('G6PD deficient') && $('#exnote').textContent.includes('Sulfa')`));
+await ev(`$('[data-group=q_flags] [data-v=Pregnant]').click();$('[data-group=q_all] [data-v="None known"]').click();$('#q_dxs').value='Pityriasis rosea';$('[data-act=qasave][data-then=open]').click()`); await sleep(600);
+const sp = await ev(`JSON.stringify((p=>({f:p.flags,a:p.allergies,dx:p.dx,v:D.visits.filter(v=>v.pid===p.id).length}))(D.patients.find(p=>p.uhid==='SAFE-1')))`);
+chk('flags merged, not erased '+sp, (o=>o.f.includes('G6PD deficient')&&o.f.includes('Pregnant')&&o.a.join()==='Sulfa'&&o.v===2)(JSON.parse(sp)));
+chk('typed diagnosis saved without Add', JSON.parse(sp).dx.includes('Pityriasis rosea') && await ev(`V(ROUTE.id).dx.includes('Pityriasis rosea')`));
+// loaded with details (?pid=) → unticking a flag really removes it
+const spid = await ev(`D.patients.find(p=>p.uhid==='SAFE-1').id`);
+await ev(`location.hash='#/add?pid=${spid}'`); await sleep(400);
+await ev(`$('[data-group=q_flags] [data-v=Pregnant]').click();$('[data-act=qasave][data-then=open]').click()`); await sleep(600);
+chk('loaded form can untick a flag', await ev(`(p=>!p.flags.includes('Pregnant')&&p.flags.includes('G6PD deficient'))(D.patients.find(p=>p.uhid==='SAFE-1'))`));
+// isotretinoin: target reached message
+await ev(`location.hash='#/formulary?t=iso&w=60'`); await sleep(400);
+await ev(`$('#ig').value='7500';$('#ig').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('iso target reached shown', await ev(`!!$('#ireached') && !$('#ires').textContent.includes('Remaining')`));
+// slit-skin smear site >6 is held to 6
+await ev(`ACT.invadd({dataset:{pid:'${spid}'}})`); await sleep(300);
+await ev(`$('#i_type').value='Slit skin smear';$('#i_type').onchange({target:$('#i_type')});{const ss=$$('.ssi');ss[0].value='10';ss[1].value='2';ACT.invsave(document.querySelector('[data-act=invsave]'))}`); await sleep(300);
+chk('SSS BI clamped', await ev(`D.inv.find(i=>i.pid==='${spid}').bi`)===4);
+
 console.log('ERRORS', JSON.stringify(errs,null,1)); process.exit(0);

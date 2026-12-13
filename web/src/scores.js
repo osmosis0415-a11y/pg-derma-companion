@@ -106,14 +106,15 @@ function drugDose(d, w) {
 function isoCalc(weight, daily, givenSoFar, targetPerKg) {
   const target = weight * targetPerKg;
   const remaining = Math.max(0, target - givenSoFar);
-  return { target: Math.round(target), remaining: Math.round(remaining), days: daily > 0 ? Math.ceil(remaining / daily) : null, mgkg: weight ? r1(daily / weight * 100) / 100 : 0 };
+  return { target: Math.round(target), remaining: Math.round(remaining), reached: target > 0 && remaining <= 0, days: daily > 0 ? Math.ceil(remaining / daily) : null, mgkg: weight ? r1(daily / weight * 100) / 100 : 0 };
 }
 /* Lignocaine maximum dose */
 function lignoCalc(weight) {
   const plain = Math.min(4.5 * weight, 300), adr = Math.min(7 * weight, 500);
   return { plain: Math.round(plain), adr: Math.round(adr), plain1: r1(plain / 10), plain2: r1(plain / 20), adr1: r1(adr / 10), adr2: r1(adr / 20) };
 }
-/* Bacteriological index: mean of site gradings (0–6) */
-const biCalc = arr => { const v = arr.filter(x => x !== '' && x != null).map(Number); return v.length ? r1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+/* Bacteriological index: mean of site gradings (Ridley 0–6). Each site is held to 0–6, so a typo like "10" or "-2"
+   cannot push the BI off the scale; non-numbers are ignored. */
+const biCalc = arr => { const v = arr.filter(x => x !== '' && x != null && isFinite(+x)).map(x => Math.max(0, Math.min(6, +x))); return v.length ? r1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
 
 if (typeof module !== 'undefined') module.exports = { SCORES, pctImprovement, changeText, drugDose, isoCalc, lignoCalc, biCalc };

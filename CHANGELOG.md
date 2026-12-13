@@ -2,6 +2,12 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-13 — Allergy and G6PD flags are kept on repeat visits
+- **Quick add no longer erases safety flags.** If you typed the UHID of an existing patient straight into Quick add (without tapping "Load details"), saving the new visit wiped their safety flags (G6PD deficient, Pregnant, Diabetic…) and drug allergies. Now anything you tick is **added** to what was already recorded, and the "Existing patient" note shows what is already flagged. To remove a flag, open the patient with "Load details" (or + Visit from their page) and untick it. Check any patients you added repeat visits for this way, in case a flag was lost before this fix.
+- **A diagnosis you typed but didn't tap "Add" for is now saved.** Before, it was quietly dropped when you hit Save.
+- **Slit-skin smear:** a site grading typed above 6 (e.g. "10") or below 0 is now held to the 0–6 scale, so the bacteriological index can't come out impossible.
+- **Isotretinoin calculator:** when the dose already taken reaches the target, it now says **"Target cumulative dose reached"** with the mg/kg taken, instead of "0 days (— months)".
+
 ## 2026-12-12 — General Medicine (Beta)
 Turn on **More → Settings → Beta departments**, then pick **General Medicine**. Dermatology users see no change.
 - **Medicine pack:** 83 diagnoses with ICD-10 codes, 38 investigations, a 39-drug formulary and 11 calculators (each drug and calculator shows its source), 48 NMC competencies and 32 logbook procedures with the expected role (Performed / Assisted / Observed), and 13 thesis scales (copyrighted ones are flagged as needing a licence). The competency and procedure lists are marked "verify with curriculum" until checked against the official NMC document.

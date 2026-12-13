@@ -176,7 +176,7 @@ function vAdd() {
     <button type="button" class="btn ghost" data-act="qasave" data-then="photo">+ Photo</button>
     <button type="button" class="btn" data-act="qasave" data-then="open">Save</button>
   </div></form>`;
-  const chk = () => { const u = val('q_uhid').toLowerCase(); const p = u && D.patients.find(x => x.uhid.toLowerCase() === u); $('#exnote').innerHTML = p && !ex ? `<p class="info">Existing patient (${esc(ptLabel(p))}) — this will be saved as a new visit. <a href="#/add?pid=${p.id}">Load details</a></p>` : ''; };
+  const chk = () => { const u = val('q_uhid').toLowerCase(); const p = u && D.patients.find(x => x.uhid.toLowerCase() === u); $('#exnote').innerHTML = p && !ex ? `<p class="info">Existing patient (${esc(ptLabel(p))}) — this will be saved as a new visit. <a href="#/add?pid=${p.id}">Load details</a>${ptSafety(p).length ? `<br><b>Already flagged:</b> ${esc(ptSafety(p).join(', '))} (kept)` : ''}</p>` : ''; };
   $('#q_uhid').addEventListener('input', chk);
   $('#q_uhid').focus();
 }
@@ -185,8 +185,13 @@ ACT.qasave = async btn => {
   const uhid = val('q_uhid'); if (!uhid) { toast('UHID is required'); $('#q_uhid').focus(); return; }
   let p = D.patients.find(x => x.uhid.toLowerCase() === uhid.toLowerCase());
   const isNew = !p; if (isNew) { p = { id: uid(), uhid, created: new Date().toISOString(), buckets: [] }; D.patients.push(p); }
-  const dx = [...$$('#dxsel .chip.on').map(c => c.dataset.v), ...getChips('q_dxfav')];
-  Object.assign(p, { name: val('q_name') || p.name || '', phone: val('q_phone') || p.phone || '', age: +val('q_age') || p.age || '', sex: getChips('q_sex') || p.sex || '', fst: getChips('q_fst') || p.fst || '', flags: getChips('q_flags'), allergies: getChips('q_all'), allergyOther: val('q_allx') });
+  /* A diagnosis typed in the search box but not yet "Add"-ed is still saved */
+  const dx = [...new Set([...$$('#dxsel .chip.on').map(c => c.dataset.v), ...getChips('q_dxfav'), val('q_dxs')].filter(Boolean))];
+  /* Safety flags and allergies: only replace them when this form was loaded with the patient's details;
+     a new visit typed against an existing UHID adds to them and never silently erases G6PD / pregnancy / allergy flags */
+  const loaded = !isNew && ROUTE.q.pid === p.id;
+  Object.assign(p, { name: val('q_name') || p.name || '', phone: val('q_phone') || p.phone || '', age: +val('q_age') || p.age || '', sex: getChips('q_sex') || p.sex || '', fst: getChips('q_fst') || p.fst || '' },
+    loaded || isNew ? { flags: getChips('q_flags'), allergies: getChips('q_all'), allergyOther: val('q_allx') } : mergeSafety(p, getChips('q_flags'), getChips('q_all'), val('q_allx')));
   const bk = getChips('q_bk'); p.buckets = [...new Set([...(p.buckets || []).filter(b => b !== 'Routine' || bk.includes('Routine')), ...bk])];
   if (dx.length) p.dx = [...new Set([...(p.dx || []), ...dx])];
   if (D.thesis && !p.arm && (bk.includes('Thesis Case') || bk.includes('Thesis Control'))) { p.arm = bk.includes('Thesis Case') ? 'Case' : 'Control'; p.enrolled = today(); p.studyId = nextStudyId(); }
@@ -217,12 +222,20 @@ ACT.scan = async () => {
   } catch (e) { ACT.scanstop(); toast('Camera unavailable for scanning'); }
 };
 ACT.scanstop = () => { if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } closeSheet(); };
+const ptSafety = p => [...(p.flags || []), ...(p.allergies || []).filter(a => a !== 'None known').map(a => 'Allergy: ' + a), p.allergyOther && 'Allergy: ' + p.allergyOther].filter(Boolean);
+function mergeSafety(p, flags, allergies, other) {
+  const fl = [...new Set([...(p.flags || []), ...flags])];
+  let al = [...new Set([...(p.allergies || []), ...allergies])];
+  const oth = other || p.allergyOther || '';
+  if (al.some(a => a !== 'None known') || oth) al = al.filter(a => a !== 'None known');
+  return { flags: fl, allergies: al, allergyOther: oth };
+}
 function nextStudyId() { const n = D.patients.reduce((m, p) => Math.max(m, parseInt((p.studyId || '').replace(/\D/g, '')) || 0), 0) + 1; return 'T' + String(n).padStart(3, '0'); }
 
 /* ---------- PATIENT ---------- */
 function patientDetailHTML(p) {
   const vs = visitsOf(p.id).reverse(), ph = photosOf(p.id), sched = thesisSchedule(p);
-  const flags = [...(p.flags || []), ...(p.allergies || []).filter(a => a !== 'None known').map(a => 'Allergy: ' + a), p.allergyOther && 'Allergy: ' + p.allergyOther].filter(Boolean);
+  const flags = ptSafety(p);
   return `<div class="card phead">
     <div class="row between"><div><h2>${esc(p.uhid)}</h2><div class="muted">${esc([p.name, p.age && p.age + ' y', p.sex, p.fst && 'FST ' + p.fst].filter(Boolean).join(' · '))}</div></div>
     <button class="icon" data-act="editpt" data-id="${p.id}" aria-label="Edit patient">${ic('edit')}</button></div>
