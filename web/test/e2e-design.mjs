@@ -30,7 +30,7 @@ await B.ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sl
 await B.ev(`D.settings.name='Priya Rao'; __installFsMock('uB','priya@x.com','Priya Rao'); Cloud.init()`); await sleep(300);
 // admin opens Designs, picks Bento, previews on own phone only
 await A.ev(`location.hash='#/admin?t=design'`); await sleep(1500);
-chk('Designs tab lists five themes and two home layouts', await A.ev(`$$('[data-act=designtheme]').length===5 && $$('[data-act=designpick][data-k=home]').length===2`));
+chk('Designs tab lists six themes and two home layouts', await A.ev(`$$('[data-act=designtheme]').length===6 && $$('[data-act=designpick][data-k=home]').length===2`));
 chk('deploy disabled when nothing changed', await A.ev(`$('[data-act=designdeploy]').disabled`));
 await A.ev(`$('[data-act=designpick][data-k=home][data-v=bento]').click()`); await sleep(300);
 chk('deploy enabled after a change', await A.ev(`!$('[data-act=designdeploy]').disabled`));

@@ -342,6 +342,7 @@ const designLive = () => Object.assign({}, AppCfg.live, { layout: AppCfg.layout 
 const sameDesign = (a, b) => ['theme', 'home', 'deck', 'layout'].every(k => a[k] === b[k]);
 const THEME_INFO = [
   ['classic', 'Classic', 'Teal and white; follows each phone\'s light/dark setting'],
+  ['clinical', 'Clinical', 'Warm paper, deep teal, skin-tone accent, Inter + serif reading text; follows each phone\'s light/dark'],
   ['bento', 'Bento', 'White and stone, pastel tiles, black pill buttons, red accent'],
   ['glass', 'Glass', 'Dark navy with glowing colour behind frosted cards'],
   ['x', 'X Dark', 'OLED black, hairline borders, blue accent'],
