@@ -2,13 +2,6 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
-## 2026-12-14 — Learn, Cases, Thesis and Profile in the Clinical look
-- New bottom bar on phones in the Clinical look: Today, Learn, Cases, Thesis, Profile. Other looks keep the old bar.
-- **Learn**: flashcards (Again / Good / Easy after you flip) and 10-question MCQ sets from your study bank, with topic chips and your daily goal.
-- **Cases**: de-identified case list (diagnosis, age/sex, last visit, photo) with search, and a quick OPD capture that saves a case in a few taps. The full form is one tap away.
-- **Thesis**: progress toward your sample size, overdue visits, and links to the tracker, CRF schedule and Thesis Studio. Abstract screening shows here once SR screening is on.
-- **Profile**: your stats, sync status, daily goal and reminder, and all your tools in one grid.
-
 ## 2026-12-14 — New Today home (designed in Google Stitch)
 - **The Clinical look now opens on a new Today screen:** a compact header with your name, your study streak and today's cards (tap either to open Study).
 - **Story rings:** the first ring is the **spot diagnosis of the day** from the study bank. Tap it to open the case, Reveal, then "I got it" or "I missed it", which counts toward your goal; the ring dims once you have answered. The other rings are your top journal topics and filter the feed below.
