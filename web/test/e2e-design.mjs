@@ -30,7 +30,7 @@ await B.ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sl
 await B.ev(`D.settings.name='Priya Rao'; __installFsMock('uB','priya@x.com','Priya Rao'); Cloud.init()`); await sleep(300);
 // admin opens Designs, picks Bento, previews on own phone only
 await A.ev(`location.hash='#/admin?t=design'`); await sleep(1500);
-chk('Designs tab lists six themes and three home layouts', await A.ev(`$$('[data-act=designtheme]').length===6 && $$('[data-act=designpick][data-k=home]').length===3`));
+chk('Designs tab lists six themes and two home layouts', await A.ev(`$$('[data-act=designtheme]').length===6 && $$('[data-act=designpick][data-k=home]').length===2`));
 chk('deploy disabled when nothing changed', await A.ev(`$('[data-act=designdeploy]').disabled`));
 await A.ev(`$('[data-act=designpick][data-k=home][data-v=bento]').click()`); await sleep(300);
 chk('deploy enabled after a change', await A.ev(`!$('[data-act=designdeploy]').disabled`));
@@ -38,7 +38,7 @@ await A.ev(`$('[data-act=designpreview]').click()`); await sleep(1200);
 chk('admin preview shows Bento home', await A.ev(`document.body.classList.contains('home-bento') && !!$('#bcar') && $$('#bcar .bslide').length>=2`));
 await shot(A, 'design-bento');
 await B.ev(`AppCfg.load().then(()=>{location.hash='#/home'})`); await sleep(1200);
-chk('preview is not seen by others', await B.ev(`!document.body.classList.contains('home-bento') && !!$('#tdy')`));
+chk('preview is not seen by others', await B.ev(`!document.body.classList.contains('home-bento') && !!$('.ahero')`));
 // carousel dot switches card
 await A.ev(`$$('#bcar [data-bdot]')[1].click()`); await sleep(200);
 chk('carousel dot switches card', await A.ev(`$$('#bcar .bslide')[1].classList.contains('on')`));

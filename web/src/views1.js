@@ -55,14 +55,7 @@ const dueBadge = d => { const k = daysBetween(today(), d); return k < 0 ? `<span
 /* ---------- HOME: Instagram-style stories + feed ---------- */
 const initials = t => String(t || '?').replace(/^Dr\.?\s+/i, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const nbadge = n => n ? `<b class="nb">${n > 99 ? '99+' : n}</b>` : '';
-/* Usage question, backup warning and the Drive-backup nudge: shown on every home layout. */
-function homeNudgesHTML(t) {
-  return `${typeof usageAskHTML === 'function' ? usageAskHTML() : ''}
-  ${(!D.settings.lastBackup || daysBetween(ymd(D.settings.lastBackup), t) > 7) && !(Gate.cached && !(D.sync && D.sync.on) && !D.settings.backupNudgeOff) ? `<a class="warn" href="#/settings">No backup in the last 7 days — tap to back up</a>` : ''}
-  ${Gate.cached && !(D.sync && D.sync.on) && !D.settings.backupNudgeOff ? `<div class="card backupnudge"><span class="bi">${ic('cloud')}</span><div><b>Log in on any phone with just your PIN</b><small class="muted">Turn on the encrypted Google Drive backup. On a new phone, enter your PIN and everything comes back.</small><div class="btnrow"><button class="btn sm" data-act="driveconnect">Turn on backup</button><button class="btn sm ghost" data-act="nudgeoff">Later</button></div></div></div>` : ''}`;
-}
 function vHome() {
-  if (typeof AppCfg !== 'undefined' && AppCfg.home === 'today') return vToday();
   const due = dueItems(0), unread = typeof Chat !== 'undefined' ? Chat.unread() : 0, t = today();
   setTitle('PG Derma', false, `<a class="icon topic" href="#/cal" aria-label="Reminders due">${ic('bell')}${nbadge(due.length)}</a><a class="icon topic" href="#/batch?t=chat" aria-label="Batch discussion">${ic('chat')}${nbadge(unread)}</a>`);
   $('#title').classList.add('brandmark'); $('#title').insertAdjacentHTML('afterbegin', logoSvg());
@@ -109,7 +102,9 @@ function vHome() {
     <a class="btile bstrip" href="${due.length ? '#/cal' : '#/add'}"><span><small>${due.length ? 'Due today' : 'Quick add'}</small><b>${due.length ? esc(due[0].title) : 'New OPD case'}</b></span><em class="bround">${arrow}</em></a>
   </section>`;
   main().innerHTML = `${heroHTML}
-  ${homeNudgesHTML(t)}
+  ${typeof usageAskHTML === 'function' ? usageAskHTML() : ''}
+  ${(!D.settings.lastBackup || daysBetween(ymd(D.settings.lastBackup), t) > 7) && !(Gate.cached && !(D.sync && D.sync.on) && !D.settings.backupNudgeOff) ? `<a class="warn" href="#/settings">No backup in the last 7 days — tap to back up</a>` : ''}
+  ${Gate.cached && !(D.sync && D.sync.on) && !D.settings.backupNudgeOff ? `<div class="card backupnudge"><span class="bi">${ic('cloud')}</span><div><b>Log in on any phone with just your PIN</b><small class="muted">Turn on the encrypted Google Drive backup. On a new phone, enter your PIN and everything comes back.</small><div class="btnrow"><button class="btn sm" data-act="driveconnect">Turn on backup</button><button class="btn sm ghost" data-act="nudgeoff">Later</button></div></div></div>` : ''}
   <section class="card today"><div class="row between"><h3>Today</h3><a class="link" href="#/cal">See all ›</a></div>
     ${due.length ? `<p class="small muted">${due.length} due${overdue ? ` · <b class="od">${overdue} overdue</b>` : ''}</p><div class="tlist">${due.slice(0, 4).map(d => `<a class="ti" href="${d.href}"><span class="tic k-${d.kind}">${ic(kindIc[d.kind] || 'calendar')}</span><span class="tib"><b>${esc(d.title)}</b><small>${esc(d.sub || '')}</small></span><small class="${d.date < t ? 'od' : 'muted'}">${d.date < t ? fmt(d.date) : 'Today'}</small></a>`).join('')}</div>`
       : `<p class="muted small">Nothing due today. Follow-ups, thesis visits and report tracing show up here.</p>`}</section>
@@ -136,60 +131,6 @@ let bentoTimer = null;
 function bentoShow(i) { const c = $('#bcar'); if (!c) { clearInterval(bentoTimer); return; } const sl = $$('#bcar .bslide'); if (!sl.length) return; i = (i + sl.length) % sl.length; sl.forEach((x, k) => x.classList.toggle('on', k === i)); $$('#bcar [data-bdot]').forEach((x, k) => x.classList.toggle('on', k === i)); c.dataset.cur = i; }
 function bentoStart() { clearInterval(bentoTimer); if (!$('#bcar') || matchMedia('(prefers-reduced-motion: reduce)').matches) return; bentoTimer = setInterval(() => { const c = $('#bcar'); if (!c || document.hidden) { if (!c) clearInterval(bentoTimer); return; } bentoShow(+(c.dataset.cur || 0) + 1); }, 6000); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-bdot]'); if (!b) return; e.preventDefault(); bentoShow(+b.dataset.bdot); bentoStart(); });
-
-/* ---------- HOME: "Today" dashboard (Clinical theme, designed in Google Stitch) ----------
-   Name with streak and card-goal pills, a row of story rings (spot diagnosis of the day from the study bank, then
-   the feed's top journal topics), what is due in the next 7 days, and the daily knowledge feed (homeFeedHTML in journal.js).
-   Everything shown comes from data already on the phone; nothing new is uploaded. */
-const TodayUI = { spot: false };
-const todayHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-/* The day's spotter stays the same all day on this phone (its id is kept in localStorage; it is study-bank content, not patient data). */
-function todaySpot() {
-  const t = today(), all = Study.all().filter(x => x.t === 'spot');
-  if (!all.length) return null;
-  let k = {}; try { k = JSON.parse(localStorage.getItem('pgd_today_spot') || '{}') || {}; } catch (e) {}
-  let x = k.d === t && all.find(y => y.id === k.id);
-  if (!x) { const s = Study.st(), fresh = all.filter(y => !s.seen[y.id]), pool = fresh.length ? fresh : all; x = pool[todayHash(t) % pool.length]; k = { d: t, id: x.id }; localStorage.setItem('pgd_today_spot', JSON.stringify(k)); }
-  return { x, k, n: all.indexOf(x) + 1 };
-}
-const todaySpotSet = o => { const c = todaySpot(); if (c) localStorage.setItem('pgd_today_spot', JSON.stringify(Object.assign(c.k, o))); };
-function vToday() {
-  const t = today(), due = dueItems(7), unread = typeof Chat !== 'undefined' ? Chat.unread() : 0, dueNow = due.filter(d => d.date <= t).length;
-  setTitle('PG Derma', false, `<a class="icon topic" href="#/cal" aria-label="Reminders due">${ic('bell')}${nbadge(dueNow)}</a><a class="icon topic" href="#/batch?t=chat" aria-label="Batch discussion">${ic('chat')}${nbadge(unread)}</a>`);
-  $('#title').classList.add('brandmark'); $('#title').insertAdjacentHTML('afterbegin', logoSvg());
-  if (typeof Journal !== 'undefined') Journal.pull();
-  const now = new Date(), hr = now.getHours(), nm = (D.settings.name || '').replace(/^Dr\.?\s+/i, '').trim();
-  const who = nm ? 'Dr. ' + nm : (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening');
-  const dateLine = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + residencyYear(now);
-  const s = Study.st(), n = Study.doneToday(), g = Math.max(1, s.goal || 10), k = Study.streakNow();
-  const sp = todaySpot(), spx = sp && sp.x, spDone = !!(sp && sp.k.ok != null);
-  const kindIc = { rem: 'bell', thesis: 'grad', inv: 'flask', batch: 'users' };
-  const when = d => d.date < t ? 'overdue' : d.date === t ? 'Today' : new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', daysBetween(t, d.date) < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
-  const chips = due.slice(0, 6).map(d => `<a class="td-chip${d.date < t ? ' od' : d.date === t ? ' now' : ''}" href="${d.href}">${ic(kindIc[d.kind] || 'calendar')}<span>${esc(d.title)} · ${esc(when(d))}</span></a>`).join('');
-  const hasJ = typeof Journal !== 'undefined' && Journal.items().length, tops = hasJ && typeof homeFeedTops === 'function' ? homeFeedTops().slice(0, 3) : [];
-  const ringImg = top => { const x = Journal.items().find(y => y.top === top && y.img); return x ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
-  const story = (attrs, inner, label, on) => `<button class="td-story${on ? ' on' : ''}" ${attrs}><span class="td-sring"><span class="td-sin">${inner}</span></span><small>${esc(label)}</small></button>`;
-  main().innerHTML = `<div class="tdy" id="tdy">
-  <section class="td-top"><div class="td-hello"><small>${esc(dateLine)}</small><h2>${esc(who)}</h2></div>
-    <div class="td-pills"><a class="td-pill hot" href="#/study" aria-label="${k}-day study streak">${ic('flame')}<span>${k}d</span></a><a class="td-pill" href="#/study" aria-label="${n} of ${g} cards done today"><span>${n}/${g}</span></a></div></section>
-  ${homeNudgesHTML(t)}
-  ${spx || tops.length ? `<div class="td-stories" role="group" aria-label="Daily clinical stories">
-    ${spx ? story(`data-act="todayspot" aria-expanded="${TodayUI.spot}" aria-controls="td-spot"`, ic('eye'), 'Spot Dx', !spDone) : ''}
-    ${tops.map(tp => story(`data-act="todaystory" data-v="${esc(tp)}"`, ringImg(tp) || `<b>${esc(tp.slice(0, 2))}</b>`, tp, true)).join('')}</div>` : ''}
-  ${spx && TodayUI.spot ? `<article class="card td-spot" id="td-spot" aria-labelledby="td-spoth"><div class="td-sh"><div><h3 id="td-spoth">Spot diagnosis of the day</h3><small class="muted">${esc(spx.top)} · Case #${sp.n}</small></div><button class="icon" data-act="todayspot" aria-label="Close spot diagnosis">${ic('close')}</button></div>
-    <p class="td-read">${esc(spx.v)}</p>
-    ${sp.k.rev ? `<div class="td-ans"><b>${esc(spx.dx)}</b>${spx.x ? `<p>${esc(spx.x)}</p>` : ''}</div>
-      ${sp.k.ok == null ? `<div class="td-2"><button class="btn ghost" data-act="todaygrade" data-ok="0">I missed it</button><button class="btn" data-act="todaygrade" data-ok="1">I got it</button></div>` : `<p class="small muted td-done">${sp.k.ok ? 'You got it' : 'Marked as missed'} · counted in today's cards. <a class="link" href="#/study">More spotters ›</a></p>`}`
-      : `<button class="btn wide td-reveal" data-act="todayreveal">${ic('eye')} Reveal diagnosis</button>`}</article>` : ''}
-  <section aria-labelledby="td-uh"><div class="row between"><h3 id="td-uh" class="td-h">Upcoming</h3><a class="link small" href="#/cal">See all ›</a></div>
-    <div class="td-chips">${chips || '<span class="td-chip none">Nothing due in the next 7 days</span>'}${due.length > 6 ? `<a class="td-chip" href="#/cal">+${due.length - 6} more</a>` : ''}</div></section>
-  ${typeof homeFeedHTML === 'function' && homeFeedHTML() || `<section aria-labelledby="td-fh"><h3 id="td-fh" class="td-h">Daily knowledge feed</h3><div class="card td-empty">${ic('news')}<b>No journal digests yet</b><small class="muted">New papers appear here once they are published. <a class="link" href="#/feed">Open the study feed ›</a></small></div></section>`}
-  </div>`;
-}
-ACT.todayspot = () => { TodayUI.spot = !TodayUI.spot; vToday(); if (TodayUI.spot) { const el = document.getElementById('td-spot'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } };
-ACT.todaystory = el => { if (typeof homeFeedF === 'undefined') return; homeFeedF = el.dataset.v; homeFeedRedraw(); const f = document.getElementById('kfeed'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' }); };
-ACT.todayreveal = () => { todaySpotSet({ rev: 1 }); vToday(); };
-ACT.todaygrade = el => { const c = todaySpot(); if (!c || c.k.ok != null) return; const ok = el.dataset.ok === '1'; todaySpotSet({ ok: ok ? 1 : 0 }); const hit = Study.touch(c.x, ok); vToday(); if (hit && typeof studyCelebrate === 'function') studyCelebrate(); };
 /* ---------- PATIENTS LIST ---------- */
 function patientListHTML(q = '', bucket = '') {
   const s = q.toLowerCase();

@@ -53,7 +53,7 @@ chk('streak continues from yesterday', await ev(`(()=>{D.study.last=addDays(toda
 chk('streak resets after a missed day', await ev(`(()=>{D.study.last=addDays(today(),-3);D.study.streak=9;D.study.done[today()]=0;const x=STUDY_BANK.find(y=>y.t==='pearl');for(let i=0;i<5;i++)Study.touch(x,true);return D.study.streak===1})()`));
 // Today card
 await ev(`location.hash='#/home'`); await sleep(500);
-chk('Today shows study card', (await ev(`($('.studyhome')||$('.td-streak'))&&($('.studyhome')||$('.td-streak')).textContent`) || '').includes('streak'));
+chk('Today shows study card', (await ev(`$('.studyhome')&&$('.studyhome').textContent`) || '').includes('streak'));
 await shot('study-today');
 // mistakes + saved
 await ev(`D.study.ans.m001=0; location.hash='#/study'`); await sleep(400);
