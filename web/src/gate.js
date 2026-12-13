@@ -388,9 +388,9 @@ ACT.designunpreview = () => { localStorage.removeItem('pgd_design_preview'); des
 async function designWrite(c, msg) {
   const f = Cloud.f, cl = AppCfg.clean(c), entry = Object.assign({}, cl, { layout: c.layout, at: Date.now(), by: (Cloud.user && Cloud.user.email) || '' });
   const hist = [entry].concat(AppCfg.history || []).slice(0, 10);
-  await f.setDoc(f.doc(Cloud.db, 'config', 'app'), { layout: c.layout, design: cl, designHistory: hist, updatedAt: f.serverTimestamp() }, { merge: true });
+  await f.setDoc(f.doc(Cloud.db, 'config', 'app'), { layout: c.layout, design: cl, designRev: DESIGN_REV, designHistory: hist, updatedAt: f.serverTimestamp() }, { merge: true });
   AppCfg.layout = c.layout; AppCfg.live = cl; AppCfg.history = hist;
-  localStorage.setItem('pgd_layout', c.layout); localStorage.setItem('pgd_design', JSON.stringify(cl)); localStorage.removeItem('pgd_design_preview');
+  localStorage.setItem('pgd_layout', c.layout); localStorage.setItem('pgd_design', JSON.stringify(cl)); localStorage.setItem('pgd_design_rev', String(DESIGN_REV)); localStorage.removeItem('pgd_design_preview');
   designDraft = null; AppCfg.apply(); toast(msg); vAdminDesign();
 }
 ACT.designdeploy = async () => {

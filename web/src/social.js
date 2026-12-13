@@ -26,7 +26,9 @@ function avA(uid, name, cls = 'pav') { return `<a class="${cls}" data-av="${esc(
    config/app holds what everyone sees: layout (Community: 'twitter' | 'insta') and
    design { home: 'classic'|'bento'|'glass', deck: 'classic'|'micro' }, plus a short deploy history for roll-back.
    The admin can preview a design on their own phone first (localStorage only, nobody else sees it). */
-const DESIGN_DEFAULT = { theme: 'classic', home: 'classic', deck: 'classic' };
+const DESIGN_DEFAULT = { theme: 'clinical', home: 'classic', deck: 'classic' };
+/* Design revision 2 (Dec 2026): Clinical became everyone's default. A design deployed before rev 2 is ignored; anything the admin deploys from now on (stamped designRev 2) is used. */
+const DESIGN_REV = 2;
 const DESIGN_NAMES = {
   theme: { classic: 'Classic', clinical: 'Clinical', bento: 'Bento', glass: 'Glass', x: 'X Dark', micro: 'Obsidian' },
   home: { classic: 'Classic hero', bento: 'Bento grid' },
@@ -74,15 +76,15 @@ const AppCfg = {
     if (!Comm.ok()) return;
     try {
       const d = await Cloud.f.getDoc(Cloud.f.doc(Cloud.db, 'config', 'app')), x = d.exists() ? d.data() : {};
-      const l = x.layout || 'twitter', des = this.clean(x.design);
+      const l = x.layout || 'twitter', des = this.clean((x.designRev || 0) >= DESIGN_REV ? x.design : DESIGN_DEFAULT);
       this.history = Array.isArray(x.designHistory) ? x.designHistory : [];
       const changed = l !== this.layout || ['theme', 'home', 'deck'].some(k => des[k] !== this.live[k]);
-      this.layout = l; this.live = des; localStorage.setItem('pgd_layout', l); localStorage.setItem('pgd_design', JSON.stringify(des));
+      this.layout = l; this.live = des; localStorage.setItem('pgd_layout', l); localStorage.setItem('pgd_design', JSON.stringify(des)); localStorage.setItem('pgd_design_rev', String(DESIGN_REV));
       if (changed) { this.apply(); if (['community', 'home'].includes(ROUTE.path)) render(); }
     } catch (e) {}
   }
 };
-AppCfg.live = AppCfg.clean(lsJSON('pgd_design', DESIGN_DEFAULT));
+AppCfg.live = AppCfg.clean(+(localStorage.getItem('pgd_design_rev') || 0) >= DESIGN_REV ? lsJSON('pgd_design', DESIGN_DEFAULT) : DESIGN_DEFAULT);
 AppCfg.apply();
 ACT.setlayout = async el => {
   const l = el.dataset.l; try { await Cloud.f.setDoc(Cloud.f.doc(Cloud.db, 'config', 'app'), { layout: l, updatedAt: Cloud.f.serverTimestamp() }, { merge: true }); AppCfg.layout = l; localStorage.setItem('pgd_layout', l); AppCfg.apply(); toast(l === 'twitter' ? 'Everyone now sees the Twitter-style timeline' : 'Everyone now sees the Instagram-style feed'); render(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); }
