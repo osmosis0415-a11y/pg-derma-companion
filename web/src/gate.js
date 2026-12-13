@@ -362,6 +362,7 @@ function vAdminDesign() {
     <div class="dopts" role="radiogroup" aria-label="Theme">${THEME_INFO.map(([v, l, sub]) => `<button class="dopt${d.theme === v ? ' on' : ''}" data-act="designtheme" data-v="${v}" role="radio" aria-checked="${d.theme === v}"><span class="dsw tsw-${v}" aria-hidden="true"></span><span class="dtx"><b>${esc(l)}</b><small>${esc(sub)}</small></span><span class="drad" aria-hidden="true"></span></button>`).join('')}</div></section>
   <section class="card"><h3>2 · Fine-tune layouts</h3>
     <h4>Home screen</h4><div class="dopts" role="radiogroup" aria-label="Home screen">
+    ${opt('home', 'today', 'Today dashboard', 'Streak and card goal, spot diagnosis of the day, quick capture, what\'s coming up, knowledge feed', 'sw-today')}
     ${opt('home', 'classic', 'Classic hero', 'Hero banner with your Today list', 'sw-classic')}
     ${opt('home', 'bento', 'Bento grid', 'Case carousel, goal, streak, quick quiz, what\'s due', 'sw-bento')}</div>
     <h4>Community feed</h4><div class="dopts" role="radiogroup" aria-label="Community feed">
