@@ -1,17 +1,20 @@
 // Today dashboard (home layout "today"): greeting, streak + goal, spot diagnosis of the day, quick capture, upcoming, and the daily knowledge feed (#kfeed).
 // Run like the other e2e tests: serve dist/ on :8765 and start headless Chrome with --remote-debugging-port=9333.
-// Screenshots at phone width, light and dark: /tmp/today-light.png, /tmp/today-dark.png
+// Screenshots at phone width, light and dark, go to a fresh private folder printed at the end.
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
+const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-today-'));
 const MOCK = fs.readFileSync(new URL('./fs-shared-mock.js', import.meta.url), 'utf8');
 const DLG = fs.readFileSync(new URL('./dlg-auto.js', import.meta.url), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let fails = 0; const chk = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
 const t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(t => t.type === 'page');
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-let id = 0; const pend = {}, errs = [];
-ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description); };
-const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+let id = 0; const pend = new Map(), errs = [];
+ws.onmessage = m => { const d = JSON.parse(m.data); const cb = typeof d.id === 'number' ? pend.get(d.id) : undefined; if (typeof cb === 'function') { pend.delete(d.id); cb(d); } if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description); };
+const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => { const r = (await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })).result; if (r.exceptionDetails) errs.push('EVAL: ' + (r.exceptionDetails.exception?.description || '').slice(0, 300)); return r.result?.value; };
-const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync('/tmp/' + n + '.png', Buffer.from(r.result.data, 'base64')); };
+const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64'), { mode: 0o600 }); };
 await send('Runtime.enable'); await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(window,'FIREBASE_CONFIG',{get(){return null},set(){}});" + DLG + MOCK });
 await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
@@ -58,4 +61,5 @@ chk('Classic hero is still available', await ev(`!$('#tdy') && !!$('.ahero')`));
 const real = errs.filter(e => e && !/getComputedStyle/.test(e));
 chk('no console errors', real.length === 0);
 console.log('ERRORS', JSON.stringify(real).slice(0, 800));
+console.log('SCREENSHOTS', OUT);
 process.exit(fails ? 1 : 0);
