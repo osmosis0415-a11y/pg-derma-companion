@@ -2,11 +2,19 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-14 — New Today home (designed in Google Stitch)
+- **The Clinical look now opens on a new Today screen:** a compact header with your name, your study streak and today's cards (tap either to open Study).
+- **Story rings:** the first ring is the **spot diagnosis of the day** from the study bank. Tap it to open the case, Reveal, then "I got it" or "I missed it", which counts toward your goal; the ring dims once you have answered. The other rings are your top journal topics and filter the feed below.
+- **Picture-first posts:** each digest shows its figure with the credit, a **Key pearl** button, **bookmark** to save and share. Below the rings, what's due in the next 7 days (follow-ups, reviews, batch seminars).
+- Quick capture of cases moves to the Cases area in the next design step.
+- The bottom bar stays the same. Light and dark follow your phone.
+- The admin can switch back to the Classic hero in Admin → Designs → Home layout.
+
 ## 2026-12-14 — Daily knowledge feed on Today
 - **Today now shows the newest journal digests inline**, with a "new" count and *See all* to open the full digest.
 - **Filter chips:** All, your most common topics (for example Dermatopathology or Vesiculobullous) and **Saved**.
 - **Key exam pearl:** tap it on any post to reveal the paper's top key point for revision.
-- **Save with the heart.** Saved posts stay on your phone for exam revision. An empty Saved list explains how to add posts.
+- **Save with the bookmark.** Saved posts stay on your phone for exam revision. An empty Saved list explains how to add posts.
 
 ## 2026-12-14 — Clinical is now everyone's look
 - **Everyone now gets the Clinical theme automatically** after tapping update. Nobody needs to change a setting.

@@ -43,7 +43,7 @@ chk('topic filter', (await ev(`$$('.jcard').length`)) === 1);
 await shot('journal');
 await ev(`location.hash='#/home'`); await sleep(400);
 chk('read posts no longer counted as new', await ev(`!!$('#kfeed') && !$('#kfeed .badge')`));
-chk('home feed: posts shown, headline html escaped', (await ev(`$$('#kfeed .kpost').length`)) === 2 && !(await ev(`!!$('#kfeed img')`)) && !(await ev(`window.__pwn`)));
+chk('home feed: posts shown, headline html escaped', (await ev(`$$('#kfeed .kpost').length`)) === 2 && !(await ev(`!!$('#kfeed img[src="x"]')`)) && (await ev(`!!$('#kfeed .kfig .jcred')`)) && !(await ev(`window.__pwn`)));
 chk('home feed: key exam pearl opens', await ev(`(()=>{const d=$('#kfeed .kpearl');d.open=true;return d.textContent.includes('Point A')})()`));
 await ev(`$('#kfeed [data-act=hfeed][data-v=Acne]').click()`); await sleep(100);
 chk('home feed: topic chip filters', (await ev(`$$('#kfeed .kpost').length`)) === 1 && (await ev(`$('#kfeed .kh').textContent`)).startsWith('<img'));
