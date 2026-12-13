@@ -483,6 +483,7 @@ ACT.chkreset = () => { delete D.checks[CHECKLISTS[+(ROUTE.q.k || 0)].name]; Stor
 /* ---------- MORE & SETTINGS ---------- */
 /* ---------- PROFILE (Instagram-style; replaces "More") ---------- */
 function vMore() {
+  if (typeof isClinical === 'function' && isClinical()) return vProfileClinical();
   const s = D.settings, name = s.name || 'Your profile', yr = residencyYear(new Date());
   setTitle(name, false, `<button class="icon" data-act="lock" aria-label="Lock app">${ic('lock')}</button><a class="icon" href="#/settings" aria-label="Settings">${ic('menu')}</a>`);
   const perf = D.logbook.filter(l => l.role === 'Performed').length;
