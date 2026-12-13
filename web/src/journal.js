@@ -79,30 +79,42 @@ ACT.jshare = el => { const x = Journal.byId(el.dataset.id); if (!x) return; cons
 ACT.jrefresh = () => { Journal.pull(true).then(() => { toast('Up to date'); render(); }); };
 
 /* ===== Today: daily knowledge feed (from the Google Stitch design) =====
-   The newest published digests, filter chips (All · Saved · top topics), a tap-to-open "Key exam pearl"
-   (the post's first key point, else its take-home) and Save. Uses the cached list, so it works offline. */
+   The newest published digests as picture-first posts: source and topic, the paper's figure (with its credit),
+   a "Key pearl" button (the post's first key point, else its take-home), Save and Share. Filter chips: All,
+   top topics, Saved. Uses the cached list, so it works offline. */
 let homeFeedF = 'all';
-const SAVED_EMPTY = '<b>No saved posts yet</b><small class="muted">Tap the heart on any journal digest to keep it for exam revision.</small>';
+const homePearlOpen = {};
+const SAVED_EMPTY = '<b>No saved posts yet</b><small class="muted">Tap the bookmark on any journal digest to keep it for exam revision.</small>';
+const feedInitials = x => (String(x.j || x.top || 'PG').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || 'PG').toUpperCase();
+const feedAgo = at => { if (!at) return ''; const m = Math.max(0, Math.round((Date.now() - at) / 60000));
+  return m < 60 ? (m || 1) + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : m < 10080 ? Math.round(m / 1440) + 'd ago' : new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+function homeFeedTops() {
+  const cnt = {}; for (const x of Journal.items()) cnt[x.top] = (cnt[x.top] || 0) + 1;
+  return Object.keys(cnt).filter(Boolean).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).slice(0, 4);
+}
 function homeFeedHTML() {
   if (typeof Journal === 'undefined' || !Journal.items().length) return '';
-  const s = Journal.st(), all = Journal.items(), cnt = {};
-  for (const x of all) cnt[x.top] = (cnt[x.top] || 0) + 1;
-  const tops = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).slice(0, 4);
+  const s = Journal.st(), all = Journal.items(), tops = homeFeedTops();
   if (homeFeedF !== 'all' && homeFeedF !== 'saved' && !tops.includes(homeFeedF)) homeFeedF = 'all';
   const list = (homeFeedF === 'saved' ? all.filter(x => s.saved[x.id]) : homeFeedF === 'all' ? all : all.filter(x => x.top === homeFeedF)).slice(0, 3);
   const chip = (v, l) => `<button class="chip${homeFeedF === v ? ' on' : ''}" data-act="hfeed" data-v="${esc(v)}" aria-pressed="${homeFeedF === v}">${esc(l)}</button>`;
   const fresh = Journal.fresh().length;
   return `<section class="kfeed" id="kfeed"><div class="row between feedhead"><h3>Daily knowledge feed${fresh ? ` <span class="badge">${fresh} new</span>` : ''}</h3><a class="link" href="#/journal">See all ›</a></div>
     <div class="chips scroll">${chip('all', 'All')}${tops.map(t => chip(t, t)).join('')}${chip('saved', 'Saved')}</div>
-    ${list.map(x => { const pearl = x.k[0] || x.w;
-      return `<article class="card kpost"><div class="kmeta"><small>${esc([x.j, x.top].filter(Boolean).join(' · '))}</small><span class="kai" title="Summary written with AI, checked by the admin">AI</span></div>
-        <a class="kh" href="#/journal?id=${encodeURIComponent(x.id)}">${esc(x.h)}</a>
+    ${list.map(x => { const pearl = x.k[0] || x.w, open = !!homePearlOpen[x.id], sv = !!s.saved[x.id];
+      return `<article class="card kpost">
+        <header class="kmeta"><span class="kav" aria-hidden="true">${esc(feedInitials(x))}</span><span class="kwho"><b>${esc([x.j, x.top].filter(Boolean).join(' · '))}</b><small>${esc(feedAgo(x.at))}</small></span><span class="kai" title="Summary written with AI, checked by the admin">AI</span></header>
+        ${x.img ? `<figure class="kfig"><img src="${esc(x.img)}" alt="${esc(x.imgCap || x.top)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${Journal.credit(x)}</figure>` : ''}
+        <div class="kact">${pearl ? `<button class="kpbtn" data-act="hpearl" data-id="${esc(x.id)}" aria-expanded="${open}">${ic('book')}<span>Key pearl</span></button>` : '<span></span>'}
+          <span><button class="icon${sv ? ' on' : ''}" data-act="hsave" data-id="${esc(x.id)}" aria-label="${sv ? 'Remove from saved' : 'Save'}" aria-pressed="${sv}">${ic(sv ? 'bookmarkfill' : 'bookmark')}</button><button class="icon" data-act="jshare" data-id="${esc(x.id)}" aria-label="Share">${ic('share')}</button></span></div>
+        <div class="kcap"><a class="kh" href="#/journal?id=${encodeURIComponent(x.id)}">${esc(x.h)}</a>
         <p class="ksum">${esc(x.s)}</p>
-        ${pearl ? `<details class="kpearl"><summary>Key exam pearl</summary><p>${esc(pearl)}</p></details>` : ''}
-        <div class="kact"><a class="link" href="#/journal?id=${encodeURIComponent(x.id)}">Read more ›</a><button class="icon" data-act="hsave" data-id="${esc(x.id)}" aria-label="${s.saved[x.id] ? 'Remove from saved' : 'Save'}" aria-pressed="${!!s.saved[x.id]}">${ic(s.saved[x.id] ? 'heartfill' : 'heart')}</button></div></article>`; }).join('')
+        ${pearl ? `<div class="kpearl"${open ? '' : ' hidden'}><b>Key pearl</b><p>${esc(pearl)}</p></div>` : ''}
+        <a class="link small" href="#/journal?id=${encodeURIComponent(x.id)}">Read more ›</a></div></article>`; }).join('')
       || (homeFeedF === 'saved' ? `<div class="card kempty">${SAVED_EMPTY}</div>` : `<p class="muted small">Nothing in this topic yet.</p>`)}
   </section>`;
 }
 function homeFeedRedraw() { const el = document.getElementById('kfeed'); if (el) el.outerHTML = homeFeedHTML(); }
 ACT.hfeed = el => { homeFeedF = el.dataset.v; homeFeedRedraw(); };
-ACT.hsave = el => { const s = Journal.st(), id = el.dataset.id; if (s.saved[id]) delete s.saved[id]; else s.saved[id] = 1; Store.save(); homeFeedRedraw(); };
+ACT.hpearl = el => { homePearlOpen[el.dataset.id] = !homePearlOpen[el.dataset.id]; homeFeedRedraw(); };
+ACT.hsave = el => { const s = Journal.st(), id = el.dataset.id; if (s.saved[id]) delete s.saved[id]; else s.saved[id] = 1; Store.save(); homeFeedRedraw(); toast(s.saved[id] ? 'Saved' : 'Removed from saved'); };

@@ -138,9 +138,10 @@ function bentoStart() { clearInterval(bentoTimer); if (!$('#bcar') || matchMedia
 document.addEventListener('click', e => { const b = e.target.closest('[data-bdot]'); if (!b) return; e.preventDefault(); bentoShow(+b.dataset.bdot); bentoStart(); });
 
 /* ---------- HOME: "Today" dashboard (Clinical theme, designed in Google Stitch) ----------
-   Greeting, study streak + daily card goal, spot diagnosis of the day (from the study bank), quick capture,
-   what is due in the next 7 days, and the daily knowledge feed (homeFeedHTML in journal.js).
+   Name with streak and card-goal pills, a row of story rings (spot diagnosis of the day from the study bank, then
+   the feed's top journal topics), what is due in the next 7 days, and the daily knowledge feed (homeFeedHTML in journal.js).
    Everything shown comes from data already on the phone; nothing new is uploaded. */
+const TodayUI = { spot: false };
 const todayHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 /* The day's spotter stays the same all day on this phone (its id is kept in localStorage; it is study-bank content, not patient data). */
 function todaySpot() {
@@ -157,43 +158,38 @@ function vToday() {
   setTitle('PG Derma', false, `<a class="icon topic" href="#/cal" aria-label="Reminders due">${ic('bell')}${nbadge(dueNow)}</a><a class="icon topic" href="#/batch?t=chat" aria-label="Batch discussion">${ic('chat')}${nbadge(unread)}</a>`);
   $('#title').classList.add('brandmark'); $('#title').insertAdjacentHTML('afterbegin', logoSvg());
   if (typeof Journal !== 'undefined') Journal.pull();
-  const now = new Date(), hr = now.getHours(), first = (D.settings.name || '').replace(/^Dr\.?\s+/i, '').split(/\s+/)[0];
-  const hello = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', Dr. ' + first : '');
+  const now = new Date(), hr = now.getHours(), nm = (D.settings.name || '').replace(/^Dr\.?\s+/i, '').trim();
+  const who = nm ? 'Dr. ' + nm : (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening');
   const dateLine = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + residencyYear(now);
-  const s = Study.st(), n = Study.doneToday(), g = Math.max(1, s.goal || 10), k = Study.streakNow(), dc = Study.dueCards().length, pc = Math.min(1, n / g), C = 106.8;
-  const sp = todaySpot(), spx = sp && sp.x;
+  const s = Study.st(), n = Study.doneToday(), g = Math.max(1, s.goal || 10), k = Study.streakNow();
+  const sp = todaySpot(), spx = sp && sp.x, spDone = !!(sp && sp.k.ok != null);
   const kindIc = { rem: 'bell', thesis: 'grad', inv: 'flask', batch: 'users' };
   const when = d => d.date < t ? 'overdue' : d.date === t ? 'Today' : new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', daysBetween(t, d.date) < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
   const chips = due.slice(0, 6).map(d => `<a class="td-chip${d.date < t ? ' od' : d.date === t ? ' now' : ''}" href="${d.href}">${ic(kindIc[d.kind] || 'calendar')}<span>${esc(d.title)} · ${esc(when(d))}</span></a>`).join('');
+  const hasJ = typeof Journal !== 'undefined' && Journal.items().length, tops = hasJ && typeof homeFeedTops === 'function' ? homeFeedTops().slice(0, 3) : [];
+  const ringImg = top => { const x = Journal.items().find(y => y.top === top && y.img); return x ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
+  const story = (attrs, inner, label, on) => `<button class="td-story${on ? ' on' : ''}" ${attrs}><span class="td-sring"><span class="td-sin">${inner}</span></span><small>${esc(label)}</small></button>`;
   main().innerHTML = `<div class="tdy" id="tdy">
-  <section class="td-hello"><small>${esc(dateLine)}</small><h2>${esc(hello)}</h2></section>
+  <section class="td-top"><div class="td-hello"><small>${esc(dateLine)}</small><h2>${esc(who)}</h2></div>
+    <div class="td-pills"><a class="td-pill hot" href="#/study" aria-label="${k}-day study streak">${ic('flame')}<span>${k}d</span></a><a class="td-pill" href="#/study" aria-label="${n} of ${g} cards done today"><span>${n}/${g}</span></a></div></section>
   ${homeNudgesHTML(t)}
-  <a class="card td-strip td-streak" href="#/study" aria-label="Study: ${k}-day streak, ${n} of ${g} cards today">
-    <span class="td-fire">${ic('flame')}</span><span class="td-sk"><b>${k ? k + '-day streak' : 'Start a streak'}</b><small class="muted">${n >= g ? 'Daily goal done · streak safe' : dc ? dc + ' flashcards due' : k ? 'Daily study active' : 'Finish today\'s cards to start one'}</small></span>
-    <span class="td-goal"><span class="td-ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" class="rbg"/><circle cx="22" cy="22" r="17" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - pc)).toFixed(1)}"/></svg><i>${Math.round(pc * 100)}%</i></span><span><b>${n}/${g}</b><small class="muted">Cards</small></span></span></a>
-  ${spx ? `<section class="card td-spot" aria-labelledby="td-spoth"><div class="td-sh"><div><h3 id="td-spoth">Spot diagnosis of the day</h3><small class="muted">${esc(spx.top)}</small></div><span class="td-tag p">Case #${sp.n}</span></div>
+  ${spx || tops.length ? `<div class="td-stories" role="group" aria-label="Daily clinical stories">
+    ${spx ? story(`data-act="todayspot" aria-expanded="${TodayUI.spot}" aria-controls="td-spot"`, ic('eye'), 'Spot Dx', !spDone) : ''}
+    ${tops.map(tp => story(`data-act="todaystory" data-v="${esc(tp)}"`, ringImg(tp) || `<b>${esc(tp.slice(0, 2))}</b>`, tp, true)).join('')}</div>` : ''}
+  ${spx && TodayUI.spot ? `<article class="card td-spot" id="td-spot" aria-labelledby="td-spoth"><div class="td-sh"><div><h3 id="td-spoth">Spot diagnosis of the day</h3><small class="muted">${esc(spx.top)} · Case #${sp.n}</small></div><button class="icon" data-act="todayspot" aria-label="Close spot diagnosis">${ic('close')}</button></div>
     <p class="td-read">${esc(spx.v)}</p>
     ${sp.k.rev ? `<div class="td-ans"><b>${esc(spx.dx)}</b>${spx.x ? `<p>${esc(spx.x)}</p>` : ''}</div>
       ${sp.k.ok == null ? `<div class="td-2"><button class="btn ghost" data-act="todaygrade" data-ok="0">I missed it</button><button class="btn" data-act="todaygrade" data-ok="1">I got it</button></div>` : `<p class="small muted td-done">${sp.k.ok ? 'You got it' : 'Marked as missed'} · counted in today's cards. <a class="link" href="#/study">More spotters ›</a></p>`}`
-      : `<button class="btn wide td-reveal" data-act="todayreveal">${ic('eye')} Reveal diagnosis</button>`}</section>` : ''}
-  <section aria-labelledby="td-qh"><h3 id="td-qh" class="td-h">Quick capture</h3><div class="td-qa">
-    <a class="card" href="#/add"><span>${ic('plussq')}</span><b>Log a case</b></a>
-    <button class="card" data-act="todayphoto"><span>${ic('camera')}</span><b>Add photo</b></button></div></section>
+      : `<button class="btn wide td-reveal" data-act="todayreveal">${ic('eye')} Reveal diagnosis</button>`}</article>` : ''}
   <section aria-labelledby="td-uh"><div class="row between"><h3 id="td-uh" class="td-h">Upcoming</h3><a class="link small" href="#/cal">See all ›</a></div>
     <div class="td-chips">${chips || '<span class="td-chip none">Nothing due in the next 7 days</span>'}${due.length > 6 ? `<a class="td-chip" href="#/cal">+${due.length - 6} more</a>` : ''}</div></section>
   ${typeof homeFeedHTML === 'function' && homeFeedHTML() || `<section aria-labelledby="td-fh"><h3 id="td-fh" class="td-h">Daily knowledge feed</h3><div class="card td-empty">${ic('news')}<b>No journal digests yet</b><small class="muted">New papers appear here once they are published. <a class="link" href="#/feed">Open the study feed ›</a></small></div></section>`}
   </div>`;
 }
+ACT.todayspot = () => { TodayUI.spot = !TodayUI.spot; vToday(); if (TodayUI.spot) { const el = document.getElementById('td-spot'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } };
+ACT.todaystory = el => { if (typeof homeFeedF === 'undefined') return; homeFeedF = el.dataset.v; homeFeedRedraw(); const f = document.getElementById('kfeed'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' }); };
 ACT.todayreveal = () => { todaySpotSet({ rev: 1 }); vToday(); };
 ACT.todaygrade = el => { const c = todaySpot(); if (!c || c.k.ok != null) return; const ok = el.dataset.ok === '1'; todaySpotSet({ ok: ok ? 1 : 0 }); const hit = Study.touch(c.x, ok); vToday(); if (hit && typeof studyCelebrate === 'function') studyCelebrate(); };
-/* Photos belong to a visit: pick one of the latest visits, or add a new case first. */
-ACT.todayphoto = () => {
-  const vs = [...D.visits].sort((a, b) => (b.created || b.date).localeCompare(a.created || a.date)).filter(v => P(v.pid)).slice(0, 5);
-  if (!vs.length) { toast('Add a case first, then capture photos from its visit'); return go('#/add'); }
-  openSheet(`<h3>Add photo to which visit?</h3><div class="list">${vs.map(v => { const p = P(v.pid), dx = (v.dx || []).join(', ') || (p.dx || []).join(', ');
-    return `<a class="li" href="#/cam/${v.id}"><div><b>${esc(ptLabel(p))}</b><small>${esc(dx || v.label || '')} · ${fmt(v.date)}</small></div>›</a>`; }).join('')}</div>
-    <a class="btn wide ghost" href="#/add">${ic('plussq')} New case instead</a>`);
-};
 /* ---------- PATIENTS LIST ---------- */
 function patientListHTML(q = '', bucket = '') {
   const s = q.toLowerCase();
