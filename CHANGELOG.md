@@ -2,6 +2,22 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-13 — Systematic review screening (Beta)
+Open it from **Profile → SR screening**. Built for the DERMACON 2027 Dermatology AI Hackathon.
+- **Title-and-abstract screening** for a systematic review, with AI as a second reader and you making every decision.
+- **Start from a derma template** (JAK inhibitors in vitiligo, biologics in psoriasis, tranexamic acid in melasma, low-dose isotretinoin in acne) or a blank review. You can edit every PICO and design criterion.
+- **Add records** by searching PubMed in the app, or from a file: RIS (Embase, Scopus, Web of Science, Zotero, Rayyan), PubMed XML or CSV. Duplicates (same PMID, DOI or title) are marked automatically.
+- **AI screening (Gemini, with your own free key):** checks each criterion (yes / no / unclear), gives a decision, a reason, a confidence score and the exact sentence it relied on.
+  - **Quote check:** if that sentence isn't really in the abstract, the record is flagged in red as a possible hallucination.
+  - **Rule check:** the decision must follow from the AI's own criteria. "Exclude" with no criterion clearly failed becomes "Unsure", because missing information is never a reason to exclude.
+  - **Three prompt versions** (v1 to v3) can be run on the same records and compared. "See the exact prompt" shows the full text sent.
+- **Blinded review:** the AI's answer stays hidden until you decide. Excluding asks for a reason.
+- **Two reviewers:** send the review file to your co-PG and swap decision files. The app lists disagreements to resolve and shows Cohen's κ between you.
+- **PRISMA 2020 counts** for this stage, and CSV exports of every decision (with AI answer, quote, prompt version and model) as an audit trail.
+- **Accuracy:** the AI compared with your decisions (sensitivity with 95% CI, specificity, κ), the studies it would have missed, and each prompt version side by side.
+- **Practice set:** 10 invented abstracts with an answer key, to learn the workflow or demo it offline.
+- **Privacy:** only titles and abstracts are sent, and only when you tap Search or Screen. No patient data is ever sent. Your API key stays on this phone and is never sent to Drive sync.
+
 ## 2026-12-13 — Allergy and G6PD flags are kept on repeat visits
 - **Quick add no longer erases safety flags.** If you typed the UHID of an existing patient straight into Quick add (without tapping "Load details"), saving the new visit wiped their safety flags (G6PD deficient, Pregnant, Diabetic…) and drug allergies. Now anything you tick is **added** to what was already recorded, and the "Existing patient" note shows what is already flagged. To remove a flag, open the patient with "Load details" (or + Visit from their page) and untick it. Check any patients you added repeat visits for this way, in case a flag was lost before this fix.
 - **A diagnosis you typed but didn't tap "Add" for is now saved.** Before, it was quietly dropped when you hit Save.

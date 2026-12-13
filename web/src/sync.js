@@ -20,7 +20,7 @@ const Session = {
                             db.bin, p_<photoId>.bin, t_<photoId>.bin        (iv[12] + ciphertext) */
 const SYNC_COLLS = ['patients', 'visits', 'scores', 'pins', 'photos', 'logbook', 'inv', 'reminders', 'formulary'];
 const SYNC_OBJS = ['settings', 'templates', 'checks'];
-const LOCAL_ONLY = ['sync', 'batch'];
+const LOCAL_ONLY = ['sync', 'batch', 'screenKey', 'screenModel'];  /* screening AI key never leaves this device via sync */
 let DEVICE = null;
 
 function merge3Arr(b, l, r) {
@@ -60,9 +60,13 @@ function mergeDB(base, local, remote) {
   if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
   if (local.med || remote.med) out.med = mergeMed(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta) */
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
+  if (local.screen || remote.screen) out.screen = mergeScreen(base && base.screen, local.screen, remote.screen);   /* D.screen (review screening, beta) */
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
 }
+/* D.screen: reviews merge per review (a review edited on both devices keeps this device's copy). */
+const scArr = v => (v && Array.isArray(v.projects) ? v.projects : []).filter(p => p && typeof p.id === 'string');
+function mergeScreen(b, l, r) { return { projects: merge3Arr(scArr(b), scArr(l), scArr(r)) }; }
 /* Logbook: same 3-way merge, but a supervisor-signed (locked) entry always wins over an unlocked copy of it,
    and a locked entry is never dropped by a delete from the other side. */
 function mergeLogbook(b, l, r) {
