@@ -488,6 +488,7 @@ function vMore() {
   const perf = D.logbook.filter(l => l.role === 'Performed').length;
   const t = [['#/batch', 'users', 'Batch'], ['#/journal', 'news', 'Journal'], ['#/logbook', 'book', 'Logbook'], ['#/thesis', 'grad', 'Thesis'], ['#/inv', 'flask', 'Reports'], ['#/cal', 'calendar', 'Follow-ups'], ['#/analytics', 'chart', 'Analytics'], ['#/formulary', 'pill', 'Formulary'], ['#/checklists', 'check', 'OT lists'], ['#/settings', 'settings', 'Settings']];
   if (amAdmin()) t.unshift(['#/admin', 'shield', 'Admin']);
+  if (typeof screenOn === 'function' && screenOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/screen', 'search', 'SR screening']);
   if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
   if (typeof medOn === 'function' && medOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/med', 'steth', 'Medicine']);
   if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);

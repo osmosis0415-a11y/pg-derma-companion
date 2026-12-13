@@ -39,4 +39,12 @@ eq('no prototype pollution', undefined, ({}).polluted);
 eq('both sides edit different records -> both kept', ['d1', 'd2'], mergeNmc({ drp: [] }, { drp: [{ id: 'd1' }] }, { drp: [{ id: 'd2' }] }).drp.map(x => x.id).sort());
 eq('mergeDB survives malformed remote nmc', 'DH', mergeDB(db([]), db([], { nmc: good }), db([], { nmc: 42 })).nmc.drp[0].place);
 
+/* D.screen (review screening): per-review merge; the AI key is local-only */
+const sp = (id, t) => ({ id, title: t, records: [] });
+const sb = { projects: [sp('a', 'A'), sp('b', 'B')] };
+const sm = mergeDB(db([], { screen: sb }), db([], { screen: { projects: [sp('a', 'A edited here'), sp('b', 'B'), sp('c', 'New here')] }, screenKey: 'SECRET' }), db([], { screen: { projects: [sp('a', 'A'), sp('d', 'New there')] }, screenKey: 'OTHER' }));
+eq('screen: local edit kept, new reviews from both sides kept, remote delete applied', ['A edited here', 'New here', 'New there'], sm.screen.projects.map(p => p.title).sort());
+eq('screen: key stays this device', 'SECRET', sm.screenKey);
+eq('screen: malformed remote ignored', ['a'], mergeDB(db([]), db([], { screen: { projects: [sp('a', 'A')] } }), db([], { screen: { projects: 'x' } })).screen.projects.map(p => p.id));
+
 console.log(fails ? fails + ' FAILED' : 'all passed');
