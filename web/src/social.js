@@ -28,7 +28,7 @@ function avA(uid, name, cls = 'pav') { return `<a class="${cls}" data-av="${esc(
    The admin can preview a design on their own phone first (localStorage only, nobody else sees it). */
 const DESIGN_DEFAULT = { theme: 'classic', home: 'classic', deck: 'classic' };
 const DESIGN_NAMES = {
-  theme: { classic: 'Classic', bento: 'Bento', glass: 'Glass', x: 'X Dark', micro: 'Obsidian' },
+  theme: { classic: 'Classic', clinical: 'Clinical', bento: 'Bento', glass: 'Glass', x: 'X Dark', micro: 'Obsidian' },
   home: { classic: 'Classic hero', bento: 'Bento grid' },
   deck: { classic: 'Classic swipe feed', micro: 'Micro-learning deck' },
   layout: { twitter: 'X-style timeline', insta: 'Instagram feed' }
@@ -36,12 +36,13 @@ const DESIGN_NAMES = {
 /* A theme is a complete look for every page; picking one also picks the layouts that suit it (fine-tune after). */
 const THEME_BUNDLES = {
   classic: { home: 'classic', layout: 'insta', deck: 'classic' },
+  clinical: { home: 'classic', layout: 'insta', deck: 'classic' },
   bento: { home: 'bento', layout: 'insta', deck: 'micro' },
   glass: { home: 'bento', layout: 'insta', deck: 'micro' },
   x: { home: 'bento', layout: 'twitter', deck: 'micro' },
   micro: { home: 'bento', layout: 'twitter', deck: 'micro' }
 };
-const THEME_BG = { bento: '#FFFFFF', glass: '#0E1230', x: '#000000', micro: '#0E1015' };
+const THEME_BG = { clinical: '#FAF8F5', bento: '#FFFFFF', glass: '#0E1230', x: '#000000', micro: '#0E1015' };
 const lsJSON = (k, d) => { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || 'null') || {}); } catch (e) { return Object.assign({}, d); } };
 const AppCfg = {
   layout: localStorage.getItem('pgd_layout') || 'twitter',
@@ -59,6 +60,8 @@ const AppCfg = {
     for (const t of Object.keys(DESIGN_NAMES.theme)) b.toggle('th-' + t, d.theme === t && t !== 'classic');
     b.toggle('home-bento', d.home === 'bento'); b.remove('home-glass');
     b.toggle('deck-micro', d.deck === 'micro');
+    /* Clinical theme (Google Stitch design): Inter for UI, Source Serif 4 for long reading. Loaded only for this theme; offline it falls back to system fonts. */
+    if (d.theme === 'clinical' && !document.getElementById('pgd-clinical-fonts')) { const l = document.createElement('link'); l.id = 'pgd-clinical-fonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(l); }
     const m = document.querySelector('meta[name="theme-color"]'); if (m) { if (!m.dataset.orig) m.dataset.orig = m.content || ''; m.content = THEME_BG[d.theme] || m.dataset.orig; }
   },
   /* Older deploys stored home 'glass' (before themes): that is now the Glass theme with the Bento grid. */

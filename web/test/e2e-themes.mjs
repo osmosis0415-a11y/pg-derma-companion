@@ -28,9 +28,9 @@ await A.ev(`D.settings.name='Sriram'; __installFsMock('uA','sriramdeverashetty@g
 await B.send('Page.navigate', { url: APP_URL }); await sleep(1500);
 await B.ev(`$('#pin')&&($('#pin').value='1234',$('#unlock').click())`); await sleep(2000);
 await B.ev(`D.settings.name='Priya Rao'; __installFsMock('uB','priya@x.com','Priya Rao'); Cloud.init()`); await sleep(300);
-const BG = { bento: 'rgb(255, 255, 255)', glass: 'rgb(14, 18, 48)', x: 'rgb(0, 0, 0)', micro: 'rgb(14, 16, 21)' };
+const BG = { clinical: 'rgb(250, 248, 245)', bento: 'rgb(255, 255, 255)', glass: 'rgb(14, 18, 48)', x: 'rgb(0, 0, 0)', micro: 'rgb(14, 16, 21)' };
 const pages = ['#/home', '#/patients', '#/study', '#/community?k=new', '#/more', '#/admin?t=design'];
-for (const th of ['bento', 'glass', 'x', 'micro']) {
+for (const th of ['clinical', 'bento', 'glass', 'x', 'micro']) {
   await A.ev(`localStorage.setItem('pgd_design_preview', JSON.stringify({design:{theme:'${th}',home:'bento',deck:'micro'},layout:'${th === 'x' || th === 'micro' ? 'twitter' : 'insta'}'})); AppCfg.apply()`);
   let okAll = true, worst = 99, worstAt = '';
   for (const pg of pages) {
@@ -56,7 +56,7 @@ for (const th of ['bento', 'glass', 'x', 'micro']) {
 }
 // admin theme picker → bundle + deploy
 await A.ev(`localStorage.removeItem('pgd_design_preview'); AppCfg.apply(); location.hash='#/admin?t=design'`); await sleep(1500);
-chk('theme picker lists five themes', await A.ev(`$$('[data-act=designtheme]').length===5`));
+chk('theme picker lists six themes', await A.ev(`$$('[data-act=designtheme]').length===6`));
 await A.ev(`$('[data-act=designtheme][data-v=x]').click()`); await sleep(300);
 chk('picking X Dark also picks its layouts', await A.ev(`$('[data-act=designpick][data-k=layout][data-v=twitter]').classList.contains('on') && $('[data-act=designpick][data-k=home][data-v=bento]').classList.contains('on') && $('[data-act=designpick][data-k=deck][data-v=micro]').classList.contains('on')`));
 await A.ev(`$('[data-act=designdeploy]').click()`); await sleep(1500);

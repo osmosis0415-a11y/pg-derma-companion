@@ -2,6 +2,11 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-14 — New "Clinical" theme (designed in Google Stitch)
+- **Admin → Designs now has a sixth theme, Clinical:** warm clinical-paper background, deep teal, a soft skin-tone accent and slate text, with Inter for the interface and Source Serif for long reading text (study cards, explanations, feed posts). It follows each phone's light/dark setting.
+- **Calm sign-in screens:** under Clinical, the welcome, approval and PIN screens drop the moving gradient for a plain card, matching the Stitch design.
+- Nothing changes for anyone until the admin previews and deploys it. Roll back from Deploy history as usual.
+
 ## 2026-12-13 — Allergy and G6PD flags are kept on repeat visits
 - **Quick add no longer erases safety flags.** If you typed the UHID of an existing patient straight into Quick add (without tapping "Load details"), saving the new visit wiped their safety flags (G6PD deficient, Pregnant, Diabetic…) and drug allergies. Now anything you tick is **added** to what was already recorded, and the "Existing patient" note shows what is already flagged. To remove a flag, open the patient with "Load details" (or + Visit from their page) and untick it. Check any patients you added repeat visits for this way, in case a flag was lost before this fix.
 - **A diagnosis you typed but didn't tap "Add" for is now saved.** Before, it was quietly dropped when you hit Save.
