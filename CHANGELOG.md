@@ -2,6 +2,10 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-14 — Clinical is now everyone's look
+- **Everyone now gets the Clinical theme automatically** after tapping update. Nobody needs to change a setting.
+- The admin can still pick a different theme in Admin → Designs. A new deploy from there replaces Clinical for everyone.
+
 ## 2026-12-14 — New "Clinical" theme (designed in Google Stitch)
 - **Admin → Designs now has a sixth theme, Clinical:** warm clinical-paper background, deep teal, a soft skin-tone accent and slate text, with Inter for the interface and Source Serif for long reading text (study cards, explanations, feed posts). It follows each phone's light/dark setting.
 - **Calm sign-in screens:** under Clinical, the welcome, approval and PIN screens drop the moving gradient for a plain card, matching the Stitch design.
