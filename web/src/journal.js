@@ -65,7 +65,7 @@ function vJournal() {
   const signedIn = typeof Cloud !== 'undefined' && Cloud.user;
   main().innerHTML = `<p class="small muted">New dermatology papers, summarised for residents. Always read the paper before changing practice.</p>
     ${all.length ? `<div class="chips jchips"><a class="chip${filt === 'all' ? ' on' : ''}" href="#/journal">All (${all.length})</a><a class="chip${filt === 'saved' ? ' on' : ''}" href="#/journal?f=saved">Saved (${Object.keys(s.saved).filter(id => Journal.byId(id)).length})</a>${tops.map(t => `<a class="chip${filt === t ? ' on' : ''}" href="#/journal?f=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>` : ''}
-    ${list.map(x => Journal.cardHTML(x, q.id === x.id || list.length === 1)).join('') || `<section class="card empty"><p class="muted">${!all.length ? (signedIn ? 'No papers published yet. New ones arrive after admin review.' : 'Sign in (Batch hub) to receive the journal digest.') : 'Nothing here yet.'}</p></section>`}
+    ${list.map(x => Journal.cardHTML(x, q.id === x.id || list.length === 1)).join('') || `<section class="card empty"><p class="muted">${!all.length ? (signedIn ? 'No papers published yet. New ones arrive after admin review.' : 'Sign in (Batch hub) to receive the journal digest.') : (filt === 'saved' ? SAVED_EMPTY : 'Nothing here yet.')}</p></section>`}
     <p class="tiny muted center">Summaries are written with AI from the PubMed abstract and checked by the admin. Pictures are the author's figure (open-access papers only) or openly licensed images, with credit.</p>`;
   // mark what is on screen as read
   for (const x of list) s.seen[x.id] = 1; Store.save();
@@ -77,3 +77,32 @@ ACT.jsave = el => { const s = Journal.st(), id = el.dataset.id; if (s.saved[id])
 ACT.jshare = el => { const x = Journal.byId(el.dataset.id); if (!x) return; const t = `${x.h}\n${Journal.cite(x)}\n\n${x.s}\n${x.url ? '\nPaper: ' + x.url : ''}\n\nvia PG Derma ${location.origin + location.pathname}#/journal`;
   if (navigator.share) navigator.share({ text: t }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); };
 ACT.jrefresh = () => { Journal.pull(true).then(() => { toast('Up to date'); render(); }); };
+
+/* ===== Today: daily knowledge feed (from the Google Stitch design) =====
+   The newest published digests, filter chips (All · Saved · top topics), a tap-to-open "Key exam pearl"
+   (the post's first key point, else its take-home) and Save. Uses the cached list, so it works offline. */
+let homeFeedF = 'all';
+const SAVED_EMPTY = '<b>No saved posts yet</b><small class="muted">Tap the heart on any journal digest to keep it for exam revision.</small>';
+function homeFeedHTML() {
+  if (typeof Journal === 'undefined' || !Journal.items().length) return '';
+  const s = Journal.st(), all = Journal.items(), cnt = {};
+  for (const x of all) cnt[x.top] = (cnt[x.top] || 0) + 1;
+  const tops = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).slice(0, 4);
+  if (homeFeedF !== 'all' && homeFeedF !== 'saved' && !tops.includes(homeFeedF)) homeFeedF = 'all';
+  const list = (homeFeedF === 'saved' ? all.filter(x => s.saved[x.id]) : homeFeedF === 'all' ? all : all.filter(x => x.top === homeFeedF)).slice(0, 3);
+  const chip = (v, l) => `<button class="chip${homeFeedF === v ? ' on' : ''}" data-act="hfeed" data-v="${esc(v)}" aria-pressed="${homeFeedF === v}">${esc(l)}</button>`;
+  const fresh = Journal.fresh().length;
+  return `<section class="kfeed" id="kfeed"><div class="row between feedhead"><h3>Daily knowledge feed${fresh ? ` <span class="badge">${fresh} new</span>` : ''}</h3><a class="link" href="#/journal">See all ›</a></div>
+    <div class="chips scroll">${chip('all', 'All')}${tops.map(t => chip(t, t)).join('')}${chip('saved', 'Saved')}</div>
+    ${list.map(x => { const pearl = x.k[0] || x.w;
+      return `<article class="card kpost"><div class="kmeta"><small>${esc([x.j, x.top].filter(Boolean).join(' · '))}</small><span class="kai" title="Summary written with AI, checked by the admin">AI</span></div>
+        <a class="kh" href="#/journal?id=${encodeURIComponent(x.id)}">${esc(x.h)}</a>
+        <p class="ksum">${esc(x.s)}</p>
+        ${pearl ? `<details class="kpearl"><summary>Key exam pearl</summary><p>${esc(pearl)}</p></details>` : ''}
+        <div class="kact"><a class="link" href="#/journal?id=${encodeURIComponent(x.id)}">Read more ›</a><button class="icon" data-act="hsave" data-id="${esc(x.id)}" aria-label="${s.saved[x.id] ? 'Remove from saved' : 'Save'}" aria-pressed="${!!s.saved[x.id]}">${ic(s.saved[x.id] ? 'heartfill' : 'heart')}</button></div></article>`; }).join('')
+      || (homeFeedF === 'saved' ? `<div class="card kempty">${SAVED_EMPTY}</div>` : `<p class="muted small">Nothing in this topic yet.</p>`)}
+  </section>`;
+}
+function homeFeedRedraw() { const el = document.getElementById('kfeed'); if (el) el.outerHTML = homeFeedHTML(); }
+ACT.hfeed = el => { homeFeedF = el.dataset.v; homeFeedRedraw(); };
+ACT.hsave = el => { const s = Journal.st(), id = el.dataset.id; if (s.saved[id]) delete s.saved[id]; else s.saved[id] = 1; Store.save(); homeFeedRedraw(); };

@@ -2,6 +2,12 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-14 — Daily knowledge feed on Today
+- **Today now shows the newest journal digests inline**, with a "new" count and *See all* to open the full digest.
+- **Filter chips:** All, your most common topics (for example Dermatopathology or Vesiculobullous) and **Saved**.
+- **Key exam pearl:** tap it on any post to reveal the paper's top key point for revision.
+- **Save with the heart.** Saved posts stay on your phone for exam revision. An empty Saved list explains how to add posts.
+
 ## 2026-12-14 — Clinical is now everyone's look
 - **Everyone now gets the Clinical theme automatically** after tapping update. Nobody needs to change a setting.
 - The admin can still pick a different theme in Admin → Designs. A new deploy from there replaces Clinical for everyone.
