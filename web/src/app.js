@@ -21,11 +21,10 @@ function render() {
   if (typeof AppCfg !== 'undefined') AppCfg.apply(); document.body.classList.toggle('onhome', ROUTE.path === 'home');
   if (ROUTE.path !== 'admin' && adminUnsub) { adminUnsub(); adminUnsub = null; }
   const na = $('#navadmin'); if (na) na.hidden = !amAdmin();
-  if (typeof clNavMark === 'function') clNavMark(ROUTE.path);
   const mv = $('#meav'); if (mv) mv.textContent = initials(D.settings.name || 'PG');
   for (const [re, fn, tab, keys] of ROUTES) {
     const m = path.match(re);
-    if (m) { (keys || []).forEach((k, i) => ROUTE[k] = m[i + 1]); $$('.nav:not(.cl) a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab)); window.scrollTo(0, 0); fn(); return; }
+    if (m) { (keys || []).forEach((k, i) => ROUTE[k] = m[i + 1]); $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab)); window.scrollTo(0, 0); fn(); return; }
   }
   go('#/home');
 }
@@ -119,8 +118,6 @@ document.addEventListener('submit', e => e.preventDefault());
 ACT.mic = el => dictate(document.getElementById(el.dataset.for), el);
 $('#back').onclick = () => history.length > 1 ? history.back() : go('#/home');
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-/* Clinical design screens (clinical.js): Learn, Cases and the Thesis hub. Profile is #/more, which shows the Clinical profile under that theme. */
-ROUTES.push([/^learn$/, vLearn, 'study'], [/^cases$/, vCases, 'patients'], [/^thesis-hub$/, vThesisHub, 'more']);
 addEventListener('hashchange', render);
 let lastW = innerWidth; addEventListener('resize', () => { if ((lastW >= 900) !== (innerWidth >= 900) && ROUTE.path === 'patient') render(); lastW = innerWidth; });
 

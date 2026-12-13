@@ -24,21 +24,21 @@ function avA(uid, name, cls = 'pav') { return `<a class="${cls}" data-av="${esc(
 
 /* ---------- App designs chosen by the admin ----------
    config/app holds what everyone sees: layout (Community: 'twitter' | 'insta') and
-   design { home: 'today'|'classic'|'bento'|'glass', deck: 'classic'|'micro' }, plus a short deploy history for roll-back.
+   design { home: 'classic'|'bento'|'glass', deck: 'classic'|'micro' }, plus a short deploy history for roll-back.
    The admin can preview a design on their own phone first (localStorage only, nobody else sees it). */
-const DESIGN_DEFAULT = { theme: 'clinical', home: 'today', deck: 'classic' };
+const DESIGN_DEFAULT = { theme: 'clinical', home: 'classic', deck: 'classic' };
 /* Design revision 2 (Dec 2026): Clinical became everyone's default. A design deployed before rev 2 is ignored; anything the admin deploys from now on (stamped designRev 2) is used. */
 const DESIGN_REV = 2;
 const DESIGN_NAMES = {
   theme: { classic: 'Classic', clinical: 'Clinical', bento: 'Bento', glass: 'Glass', x: 'X Dark', micro: 'Obsidian' },
-  home: { today: 'Today dashboard', classic: 'Classic hero', bento: 'Bento grid' },
+  home: { classic: 'Classic hero', bento: 'Bento grid' },
   deck: { classic: 'Classic swipe feed', micro: 'Micro-learning deck' },
   layout: { twitter: 'X-style timeline', insta: 'Instagram feed' }
 };
 /* A theme is a complete look for every page; picking one also picks the layouts that suit it (fine-tune after). */
 const THEME_BUNDLES = {
   classic: { home: 'classic', layout: 'insta', deck: 'classic' },
-  clinical: { home: 'today', layout: 'insta', deck: 'classic' },
+  clinical: { home: 'classic', layout: 'insta', deck: 'classic' },
   bento: { home: 'bento', layout: 'insta', deck: 'micro' },
   glass: { home: 'bento', layout: 'insta', deck: 'micro' },
   x: { home: 'bento', layout: 'twitter', deck: 'micro' },
@@ -60,7 +60,7 @@ const AppCfg = {
     const b = document.body.classList, d = this.design;
     b.toggle('lay-twitter', this.feedLayout === 'twitter');
     for (const t of Object.keys(DESIGN_NAMES.theme)) b.toggle('th-' + t, d.theme === t && t !== 'classic');
-    b.toggle('home-bento', d.home === 'bento'); b.toggle('home-today', d.home === 'today'); b.remove('home-glass');
+    b.toggle('home-bento', d.home === 'bento'); b.remove('home-glass');
     b.toggle('deck-micro', d.deck === 'micro');
     /* Clinical theme (Google Stitch design): Inter for UI, Source Serif 4 for long reading. Loaded only for this theme; offline it falls back to system fonts. */
     if (d.theme === 'clinical' && !document.getElementById('pgd-clinical-fonts')) { const l = document.createElement('link'); l.id = 'pgd-clinical-fonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(l); }
