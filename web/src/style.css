@@ -796,3 +796,17 @@ body.deck-micro .fhint,body.deck-micro .fhint2{color:var(--dk-mut)}
 .medscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.medtbl{min-width:640px;white-space:nowrap;font-size:13px}.medtbl td,.medtbl th{padding:6px 5px}
 .meddx .tag{font-size:12px;padding:3px 8px}.meddx .link{border:0;background:none;padding:0 2px;font-size:15px;min-width:28px;min-height:28px}
 .mdprint h1{font-size:18px}.mdprint h2{font-size:15px;margin:12px 0 4px}.mdprint table{width:100%;border-collapse:collapse}.mdprint th,.mdprint td{text-align:left;padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.mdprint .sig{display:none}
+
+/* Today: daily knowledge feed */
+.kfeed{margin:4px 0 12px}.kfeed .chips{margin:4px 0 10px}
+.kpost{padding:14px 16px}.kmeta{display:flex;align-items:center;justify-content:space-between;gap:8px}.kmeta small{color:var(--mut);font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kai{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:1px 6px;border-radius:6px;background:var(--accs);color:var(--acc)}
+a.kh{display:block;font-weight:700;font-size:16px;line-height:1.3;margin:6px 0 4px;color:var(--ink);text-decoration:none}
+.ksum{margin:0;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kpearl{margin:10px 0 0;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.kpearl summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;font-weight:600;font-size:13.5px;color:var(--acc)}
+.kpearl summary::-webkit-details-marker{display:none}.kpearl summary::after{content:'›';margin-left:auto;transition:transform .15s}.kpearl[open] summary::after{transform:rotate(90deg)}
+.kpearl p{margin:0;padding:0 12px 12px}
+.kact{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.kact .icon{min-width:44px;min-height:44px}
+.kempty{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;padding:22px 16px}
+body.th-clinical .ksum,body.th-clinical .kpearl p{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.6}
