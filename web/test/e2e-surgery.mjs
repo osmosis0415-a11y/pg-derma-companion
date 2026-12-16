@@ -1,6 +1,6 @@
-// General Medicine workflows (W2 Session B, behind Beta departments + Medicine): calculators (GCS incl. intubated, CURB-65),
-// formulary display, ward round with ICD-10, ICU flowsheet (MAP, fluid balance), drug chart, de-identified discharge print,
-// logbook with Medicine procedures, Beta off / Derma unchanged, 360 px no h-scroll, no console errors.
+// General Surgery pack behind Beta departments (W3 Session A, added by qa-tester): Beta off hides Surgery and keeps Derma,
+// Beta on shows the Surgery radio, the logbook lists Surgery procedures with the expected-role hint, the NMC hub renders,
+// selection survives reload, 360 px no h-scroll, no console errors.
 // Ports: CDP_PORT (default 9333) and APP_URL (default http://localhost:8765/). Needs a fresh Chrome profile.
 import { readFileSync } from 'fs';
 const DLG = readFileSync(new URL('./dlg-auto.js', import.meta.url), 'utf8');
@@ -21,8 +21,6 @@ await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 760, devi
 const nav = async h => { await ev(`location.hash='${h}'`); await sleep(350); };
 const noHScroll = () => ev(`document.documentElement.scrollWidth <= innerWidth + 1`);
 const tiles = () => ev(`$$('a.tile').map(a=>a.getAttribute('href')).join(',')`);
-const setv = (sel, v) => ev(`(()=>{const e=$('${sel}'); e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-// QA: General Surgery pack behind Beta (W3 Session A). Ports: CDP_PORT (9333) and APP_URL (8765). Fresh Chrome profile.
 await send('Page.navigate', { url: URL0 }); await sleep(1800);
 await ev(`$('#pin').value='1234';$('#pin2').value='1234';$('#unlock').click()`); await sleep(2500);
 chk('fresh vault, beta off', await ev(`!!D && D.settings.betaDepts===false`));
