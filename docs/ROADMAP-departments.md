@@ -22,6 +22,7 @@ Code: `web/src/depts/registry.js` (the registry) and `web/src/depts/<id>.js` (on
 | `thesisScales` | Outcome scales for thesis tracking | empty for now |
 | `templates` | Patient message templates | WhatsApp aftercare texts |
 | `workflows` | Step checklists, or screens the department adds (name and route only, no clinical values) | Punch biopsy checklist; Medicine: Calculators, Formulary, Ward round, ICU flowsheet, Drug chart, Discharge |
+| `classifications` | Optional. Pick-lists for logs, each `{name, src, items:[{id,label,desc}], suffix?}` | Surgery: ASA, wound class, Clavien-Dindo, NCEPOD |
 | `calculators` | Optional. Department calculators as `{id: {inputs, calc()}}`, kept apart from the shared scores engine | Medicine: qSOFA, CURB-65, GCS, MELD-Na… |
 
 The registry rejects a pack with a missing id, a wrong kind or regulator, a duplicate id, a list that is not a list, a calculator without `inputs` and `calc()`, or a score id that the engine does not know.
@@ -34,7 +35,7 @@ Medicine records (ward round notes, ICU flowsheet rows, weights, drug-chart orde
 |---|---|---|---|---|---|---|
 | W0 | now | `derma` | Dermatology, Venereology & Leprosy | clinical | NMC | MD |
 | W2 | 9/12 Dec | `medicine` | General Medicine (**built 12 Dec, behind Beta**, PR #30) | clinical | NMC | MD |
-| W3 | 16/19 Dec | `surgery` | General Surgery | clinical | NMC | MS |
+| W3 | 16/19 Dec | `surgery` | General Surgery (**review PR 16 Dec**; screens 19 Dec) | clinical | NMC | MS |
 | W4 | 23/26 Dec | `obg` | Obstetrics & Gynaecology | clinical | NMC | MS |
 | W5 | 30 Dec/2 Jan | `paeds` | Paediatrics | clinical | NMC | MD |
 | W6 | 6/9 Jan | `ortho` | Orthopaedics | clinical | NMC | MS |
