@@ -249,7 +249,7 @@ function vLogbook() {
   ${chips('lr', [['', 'All roles'], ...ROLES.map(r => [r, r])], role)}
   <div class="chips scroll">${[['', 'All categories'], ...[...new Set(logProcs().map(p => p[1]))].map(c => [c, c])].map(([k, l]) => `<a class="chip${k === cat ? ' on' : ''}" href="${qs({ c: k })}">${esc(l)}</a>`).join('')}</div>
   <div class="btnrow wrap"><button class="btn sm" data-act="logxlsx">⬇ Excel</button><button class="btn sm ghost" data-act="logpdf">🖨 PDF (print)</button><a class="btn sm ghost" href="#/targets">🎯 Targets</a></div>
-  <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${l.id}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}${isLocked(l) ? ' · signed (locked)' : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
+  <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${esc(encodeURIComponent(l.id))}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}${isLocked(l) ? ' · signed (locked)' : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
   $('[data-group="lr"]').addEventListener('click', () => setTimeout(() => go(qs({ r: getChips('lr') }))));
 }
 function vLogAdd() {
@@ -271,7 +271,7 @@ function vLogAdd() {
   <label>Indication / diagnosis<input id="l_ind" value="${esc(ex?.indication || (v?.dx || []).join(', '))}"></label>
   <div class="grid2"><label>Site<input id="l_site" value="${esc(ex?.site || '')}"></label><label>Supervisor<input id="l_sup" value="${esc(ex?.supervisor || D.settings.lastSup || '')}"></label></div>
   <label>Notes / complications<input id="l_notes" value="${esc(ex?.notes || '')}"></label>
-  <div class="actions">${ex ? `<button class="btn ghost danger" data-act="logdel" data-id="${ex.id}">Delete</button>` : ''}<button class="btn" data-act="logsave" data-id="${ex?.id || ''}" data-vid="${v?.id || ''}" data-pid="${p?.id || ''}">Save</button></div></div>`;
+  <div class="actions">${ex ? `<button class="btn ghost danger" data-act="logdel" data-id="${esc(ex.id)}">Delete</button>` : ''}<button class="btn" data-act="logsave" data-id="${esc(ex?.id || '')}" data-vid="${esc(v?.id || '')}" data-pid="${esc(p?.id || '')}">Save</button></div></div>`;
   const hint = () => { const h = $('#l_rolehint'); if (h) h.textContent = logRoleHint($('#l_proc').value); };
   $('#l_proc').onchange = e => { $('#l_other').hidden = e.target.value !== '__other'; hint(); }; hint();
   $('#l_date').onchange = e => $('#l_year').value = residencyYear(e.target.value);

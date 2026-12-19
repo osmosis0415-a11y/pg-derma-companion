@@ -76,7 +76,7 @@ function surgOtList() {
   $('#surgbody').innerHTML = `<a class="btn" style="width:100%" href="#/surg?s=ot&amp;e=new">+ Log an operation</a>
   <p class="tiny muted">Each operation also writes one entry in your logbook, with your role, for the weekly sign-off.</p>
   <div class="stats" id="so_stats">${SURG_ROLES.map(r => `<a class="stat${role === r ? ' on' : ''}" aria-label="${r === role ? 'Show all roles' : 'Show only ' + r}" href="${esc(surgHref({ s: 'ot', r: role === r ? '' : r }))}"><b>${all.filter(o => o.role === r).length}</b><small>${esc(r)}</small></a>`).join('')}</div>
-  ${all.length ? '<div class="btnrow"><button class="btn sm ghost" data-act="surgxlsx">⬇ Excel (no names or UHID)</button></div>' : ''}
+  ${all.length ? '<div class="btnrow"><button class="btn sm ghost" data-act="surgxlsx">⬇ Excel (no name or UHID columns)</button></div>' : ''}
   <div class="list" id="so_list">${list.slice(0, lim).map(row).join('') || empty(role ? 'No ' + esc(role.toLowerCase()) + ' operations' : 'No operations yet')}</div>
   ${list.length > lim ? `<a class="btn sm ghost" href="${esc(surgHref({ s: 'ot', r: role, n: lim + SURG_PAGE }))}">Show more (${list.length - lim} left)</a>` : ''}`;
 }
@@ -138,7 +138,11 @@ ACT.surgodel = async el => {
   const r = surgDeleteOt(D, el.dataset.id); if (r.err) return toast(r.err);
   Store.save(); toast('Operation deleted'); surgGo({ s: 'ot' });
 };
-ACT.surgxlsx = () => download(makeXLSX([['OT log', surgRows(D, surgCls(), SURG_WHO, residencyYear)]]), 'OT-log-' + today() + '.xlsx');
+ACT.surgxlsx = async () => {
+  const hit = surgData(D, false).ots.filter(o => o.pid && surgLeaks([['Procedure', o.proc], ['Diagnosis', surgDxNames(o.dx)]], P(o.pid)).length);
+  if (hit.length && !(await uiConfirm('The patient\'s name or UHID is typed in the procedure or diagnosis of: ' + hit.slice(0, 5).map(surgRef).join(', ') + (hit.length > 5 ? ' and ' + (hit.length - 5) + ' more' : '') + '. The file will not be de-identified. Export anyway?', { ok: 'Export anyway' }))) return;
+  download(makeXLSX([['OT log', surgRows(D, surgCls(), SURG_WHO, residencyYear)]]), 'OT-log-' + today() + '.xlsx');
+};
 
 /* Complications of one operation */
 function surgCompView() {
@@ -298,6 +302,7 @@ SURGV.calc = () => {
       : `<label>${esc(i.label)}<input class="scin" data-k="${esc(i.key)}" type="number" inputmode="decimal" step="any" min="0"></label>`;
   $('#surgbody').innerHTML = `<div class="card form" id="scform"><h3>${esc(c.full)}</h3>
     ${burns ? '<p class="warn">Adults only. Not for children (use Lund-Browder). Regions left blank count as 0%.</p>' : ''}
+    ${id === 'Parkland' ? '<p class="warn">Adults only. Not for children: use your paediatric burns protocol (maintenance fluid and a different urine target).</p>' : ''}
     ${c.inputs.map(field).join('')}
     ${bools ? '<label class="check"><input type="checkbox" id="sc_none"> <span><b>None of these</b> is present</span></label>' : ''}
     <div class="calc" id="sc_res" aria-live="polite"></div><p class="tiny muted">Source: ${esc(c.src || '')}</p></div>

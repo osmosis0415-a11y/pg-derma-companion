@@ -115,7 +115,7 @@ const SURG_CALC = (() => {
     calc(v) { const p = this.pts(v); return p.urea + p.hb + p.sbp + p.other; },
     band(t, v) {
       if (v && (num(v.urea) <= 0 || num(v.hb) <= 0 || num(v.sbp) <= 0)) return 'Incomplete: enter urea, haemoglobin and systolic BP';
-      return t <= 1 ? 'Very low risk (0–1): ESGE 2021 — may be managed as an outpatient with early endoscopy (original paper used 0)'
+      return t <= 1 ? 'Very low risk (0–1): ESGE 2021 — may be managed as an outpatient with outpatient endoscopy (original paper used 0)'
         : 'Not low risk (≥ 2): admit; inpatient endoscopy. Higher score = higher chance of needing transfusion / intervention';
     },
     src: 'Blatchford O et al. Lancet 2000;356(9238):1318-21, PMID 11073021; ESGE guideline on NVUGIH 2021 (Gralnek, Endoscopy 2021;53:300-32, PMID 33567467) for the ≤ 1 cut-off'

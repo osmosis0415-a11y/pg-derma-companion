@@ -29,13 +29,15 @@ The registry rejects a pack with a missing id, a wrong kind or regulator, a dupl
 
 Medicine records (ward round notes, ICU flowsheet rows, weights, drug-chart orders, discharge summaries) live in `D.med`, created on first use. Every record has an `id` and the patient's `pid`; deleting a patient deletes them too. Code: `web/src/med.js` (screens) and `web/src/med-core.js` (pure helpers).
 
+Surgery records live in `D.surg`, also created on first use: operations (`ots`), complications (`comps`), WHO checklists (`checks`, one per operation) and operation notes (`notes`). Each operation writes one linked logbook entry (`otId`); once a supervisor signs it, the shared fields are frozen. Code: `web/src/surg.js`, `web/src/surg-core.js` and `web/src/depts/surgery-who.js`.
+
 ## Planned packs
 
 | Week | Dates | Pack id | Department | Kind | Regulator | Degree |
 |---|---|---|---|---|---|---|
 | W0 | now | `derma` | Dermatology, Venereology & Leprosy | clinical | NMC | MD |
 | W2 | 9/12 Dec | `medicine` | General Medicine (**built 12 Dec, behind Beta**, PR #30) | clinical | NMC | MD |
-| W3 | 16/19 Dec | `surgery` | General Surgery (**review PR 16 Dec**; screens 19 Dec) | clinical | NMC | MS |
+| W3 | 16/19 Dec | `surgery` | General Surgery (**built 19 Dec, behind Beta**, PR #39) | clinical | NMC | MS |
 | W4 | 23/26 Dec | `obg` | Obstetrics & Gynaecology | clinical | NMC | MS |
 | W5 | 30 Dec/2 Jan | `paeds` | Paediatrics | clinical | NMC | MD |
 | W6 | 6/9 Jan | `ortho` | Orthopaedics | clinical | NMC | MS |

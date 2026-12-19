@@ -167,7 +167,7 @@ The original uses urea in **mmol/L**. The app also takes blood urea or BUN in mg
 | Hepatic disease | 2 |
 | Cardiac failure | 2 |
 
-Range 0–23. Band: **0–1 very low risk** (ESGE 2021: may be managed as an outpatient with early endoscopy; the original paper used 0), **≥ 2 not low risk** (admit). If urea, Hb or SBP is empty the app says "Incomplete" instead of a band. If sex is not chosen, the male Hb bands are used (they give equal or higher points).
+Range 0–23. Band: **0–1 very low risk** (ESGE 2021: may be managed as an outpatient with outpatient endoscopy; the original paper used 0), **≥ 2 not low risk** (admit). If urea, Hb or SBP is empty the app says "Incomplete" instead of a band. If sex is not chosen, the male Hb bands are used (they give equal or higher points).
 Worked: man, urea 9 mmol/L (3), Hb 11 (3), SBP 95 (2), pulse 110 (1), melaena (1) = **10**. Same patient with blood urea 54 mg/dL or BUN 25.2 mg/dL = **10**.
 Sources: Blatchford O, Lancet 2000;356:1318, PMID 11073021; ESGE NVUGIH guideline 2021 (Gralnek, PMID 33567467).
 

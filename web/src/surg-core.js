@@ -261,7 +261,7 @@ function surgSafety(p) {
   const a = k => (p && Array.isArray(p[k]) ? p[k].filter(x => typeof x === 'string' && x) : []), oth = surgStr(p && p.allergyOther).trim();
   return a('flags').concat(a('allergies').filter(x => x !== 'None known').map(x => 'Allergy: ' + x), oth ? ['Allergy: ' + oth] : []);
 }
-const surgAllergyClash = (chk, p) => (chk && surgOwn(chk.items, SURG_K_ALLERGY) === 'no' ? surgSafety(p) : []);
+const surgAllergyClash = (chk, p) => (chk && surgOwn(chk.items, SURG_K_ALLERGY) === 'no' ? surgSafety(p).filter(x => x.startsWith('Allergy: ')) : []);
 const surgCounts = chk => (chk && surgOwn(chk.items, SURG_K_COUNTS) === 'yes' ? 'confirmed' : 'not recorded');
 
 /* ---------- Operation note ---------- */
@@ -356,7 +356,9 @@ function surgAfterMerge(out, sides, livePids, ctx) {
   if (!Array.isArray(out.logbook)) out.logbook = [];
   out.logbook = out.logbook.filter(e => !(e && typeof e.otId === 'string' && was.has(e.otId) && !alive.has(e.otId) && !isLocked(e))).map(e => (e && typeof e.otId === 'string' ? Object.assign({}, e) : e));
   if (livePids) {
-    for (const k of ['comps', 'checks', 'notes']) m[k] = m[k].filter(r => !r.pid || livePids.has(r.pid));
+    /* a record unlinked on one phone while its patient was deleted on the other still belongs to the deleted patient */
+    const gone = (k, id) => sides.some(db => db && surgPlain(db.surg) && Array.isArray(db.surg[k]) && db.surg[k].some(r => surgPlain(r) && r.id === id && typeof r.pid === 'string' && r.pid && !livePids.has(r.pid)));
+    for (const k of ['comps', 'checks', 'notes']) m[k] = m[k].filter(r => (r.pid ? livePids.has(r.pid) : !gone(k, r.id)));
     for (const o of m.ots) {
       const dead = (was.get(o.id) || []).filter(x => x.pid && !livePids.has(x.pid));
       if (o.pid && !livePids.has(o.pid)) { o.pid = ''; o.notes = ''; }

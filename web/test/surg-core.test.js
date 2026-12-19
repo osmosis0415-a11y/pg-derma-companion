@@ -97,7 +97,7 @@ ok('source and note present', /2009/.test(SURG_WHO.src) && /PMID 19144931/.test(
   ok('unknown item or value ignored', tap('zz', 'yes') === null && tap('si_oxi', 'maybe') === null && tap('__proto__', 'yes') === null);
   ok('skip warning names the incomplete phase', (() => { tap('so_proc', 'yes'); const s = S.surgWhoSkips(SURG_WHO, c); return JSON.stringify(s) === '{"signout":["Sign In","Time Out"]}'; })());
   const p = { flags: ['G6PD deficient', 4], allergies: ['None known', 'Penicillin'], allergyOther: 'latex' };
-  ok('"no allergy" against the record is a clash', c.items.si_allergy === 'no' && S.surgAllergyClash(c, p).join('|') === 'G6PD deficient|Allergy: Penicillin|Allergy: latex' && !S.surgAllergyClash(c, { allergies: ['None known'] }).length && !S.surgAllergyClash(null, p).length);
+  ok('"no allergy" against the record is a clash', c.items.si_allergy === 'no' && S.surgAllergyClash(c, p).join('|') === 'Allergy: Penicillin|Allergy: latex' && !S.surgAllergyClash(c, { allergies: ['None known'] }).length && !S.surgAllergyClash(null, p).length);
   ok('safety list safe on malformed patients', S.surgSafety(null).length === 0 && S.surgSafety({ flags: 'abc', allergies: 5, allergyOther: {} }).length === 0);
   ok('counts are "confirmed" only when answered yes', S.surgCounts(c) === 'not recorded' && S.surgCounts(null) === 'not recorded' && (tap('so_counts', 'yes'), S.surgCounts(c)) === 'confirmed');
 }

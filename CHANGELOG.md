@@ -2,6 +2,20 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-19 — General Surgery (Beta)
+Turn on **More → Settings → Beta departments**, then pick **General Surgery**. Dermatology and Medicine screens stay the same.
+- **Surgery pack:** 86 diagnoses with ICD-10 codes, 41 investigations, 37 adult drugs with sources, 23 NMC competencies and 66 logbook procedures with the expected role. The clinical content has not been checked by a surgeon yet, and the NMC lists are marked "verify with curriculum".
+- **Surgery hub (More → Surgery):**
+  - **OT log:** role, ASA, wound class, urgency, anaesthesia, times, blood loss and Clavien-Dindo complications. **Each operation also goes into your logbook automatically**, and edits on either side stay in step. Once your supervisor signs the entry, its procedure, role, date and supervisor are locked.
+  - **WHO surgical safety checklist:** Sign In, Time Out and Sign Out for each operation. It shows the patient's recorded allergies and warns if you answer "no known allergy" when one is recorded. This is your training record, not the hospital's form.
+  - **Operation note:** you write it, and the header fills in from the OT log. It prints without name or UHID unless you tick "include identifiers" for that one print.
+  - **Calculators:** Alvarado, ASA, BISAP, Glasgow-Imrie, Glasgow-Blatchford, burns %TBSA and Parkland (both burns tools are for adults only). An unfinished score says "Incomplete", not 0.
+  - **Excel export** of the OT log has no name or UHID columns, and warns if you typed a name into the procedure or diagnosis.
+- **Privacy fixes for everyone:**
+  - Procedure names you type under "Other" now count as "Other" in the shared Batch comparison, so a patient detail typed there isn't shared.
+  - If you delete a patient on one phone, Medicine or Surgery records added for them on your other phone no longer come back after sync.
+  - The delete-patient message now says that logbook and OT log entries stay as your training record.
+
 ## 2026-12-14 — Daily knowledge feed on Today
 - **Today now shows the newest journal digests inline**, with a "new" count and *See all* to open the full digest.
 - **Filter chips:** All, your most common topics (for example Dermatopathology or Vesiculobullous) and **Saved**.
