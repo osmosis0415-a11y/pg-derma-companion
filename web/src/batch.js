@@ -40,7 +40,8 @@ function verifyHTML() {
 ACT.vresend = () => sendVerify();
 ACT.vcheck = async () => { if (await checkVerified()) render(); };
 const randCode = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8)); return 'DVL-' + [...r].map(x => a[x % a.length]).join('').replace(/(.{4})/, '$1-'); };
-const myCounts = () => { const c = {}; for (const l of D.logbook) { const k = l.proc; c[k] = c[k] || {}; const y = c[k][l.year] = c[k][l.year] || { P: 0, A: 0, O: 0 }; y[l.role[0]]++; } return c; };
+/* Shared with the batch: only names from a department's procedure list. A typed "Other" name may hold patient details, so it counts as Other. */
+const myCounts = () => { const c = {}, known = new Set(PROCEDURES.concat(...listDepts().map(d => d.procedures || [])).map(p => p[0])); for (const l of D.logbook) { const k = known.has(l.proc) ? l.proc : 'Other'; c[k] = c[k] || {}; const y = c[k][l.year] = c[k][l.year] || { P: 0, A: 0, O: 0 }; y[l.role[0]]++; } return c; };
 
 /* ---------- View ---------- */
 async function vBatch() {

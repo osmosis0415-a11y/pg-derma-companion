@@ -810,3 +810,12 @@ a.kh{display:block;font-weight:700;font-size:16px;line-height:1.3;margin:6px 0 4
 .kact{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.kact .icon{min-width:44px;min-height:44px}
 .kempty{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;padding:22px 16px}
 body.th-clinical .ksum,body.th-clinical .kpearl p{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.6}
+
+/* Surgery workflows (beta): OT log rows, WHO checklist answers with large tap targets */
+.surgacts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.surgacts .btn{min-height:40px;padding:8px 12px;font-size:13px}
+.surgli{display:block;overflow-wrap:anywhere}.surgli small{white-space:normal}
+.whoitem{border-top:1px solid var(--line);padding:12px 0}.whoitem p{margin:0 0 4px;font-weight:600;overflow-wrap:anywhere}.whoitem small{display:block;margin-bottom:8px}
+.whoopts{display:flex;gap:8px;flex-wrap:wrap}
+.whoopt{flex:1 1 110px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px inherit;text-align:center;white-space:normal;cursor:pointer}
+.whoopt[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.whoitem.open{border-left:4px solid var(--amber);padding-left:10px}
