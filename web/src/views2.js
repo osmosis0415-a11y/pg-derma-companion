@@ -256,10 +256,12 @@ function vLogAdd() {
   const ex = ROUTE.q.id ? D.logbook.find(l => l.id === ROUTE.q.id) : null, v = ROUTE.q.vid ? V(ROUTE.q.vid) : (ex?.vid ? V(ex.vid) : null);
   const p = v ? P(v.pid) : ex?.pid ? P(ex.pid) : null;
   if (ex && isLocked(ex)) { setTitle('Signed entry'); main().innerHTML = `<div class="card"><p class="warn">Signed by ${esc(ex.signedBy)} on ${fmt(ex.signedAt)}. Signed entries are locked and cannot be edited or deleted.</p><p><b>${esc(ex.proc)}</b></p><p class="small">${fmt(ex.date)} · ${esc(ex.role)} · ${esc(ex.year)}${ex.supervisor ? ' · ' + esc(ex.supervisor) : ''}</p></div>`; return; }
+  const ot = ex ? surgOtOfLog(D, ex) : null; /* entry written by the Surgery OT log: edits here go back to the operation */
   setTitle(ex ? 'Edit entry' : 'Log procedure');
   const recent = [...new Set(D.logbook.slice(-30).map(l => l.proc))].slice(-8);
   const PL = logProcs();
   main().innerHTML = `<div class="form card">
+  ${ot ? `<p class="small muted" id="l_otlink">Linked to an operation in the OT log: changes here also update the operation.${surgOn() ? ` <a class="link" href="#/surg?s=ot&amp;e=${esc(encodeURIComponent(ot.id))}">Open the operation</a>` : ''}</p>` : ''}
   ${p ? `<p class="small"><b>${esc(ptLabel(p))}</b>${v ? ' · ' + esc(v.label) : ''}</p>` : `<label>Patient UHID (optional)<input id="l_uhid" list="uhids3" value=""><datalist id="uhids3">${D.patients.map(x => `<option value="${esc(x.uhid)}">`).join('')}</datalist></label>`}
   ${recent.length ? `<label>Recent</label><div class="chips">${recent.map(r => `<button type="button" class="chip" data-act="lpick" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
   <label>Procedure<select id="l_proc">${[...new Set(PL.map(p => p[1]))].map(c => `<optgroup label="${esc(c)}">${PL.filter(p => p[1] === c).map(p => `<option${ex?.proc === p[0] ? ' selected' : ''}>${esc(p[0])}</option>`).join('')}</optgroup>`).join('')}<option value="__other"${ex && !PL.some(p => p[0] === ex.proc) ? ' selected' : ''}>Other…</option></select></label>
@@ -281,11 +283,13 @@ ACT.logsave = el => {
   if (!pid && val('l_uhid')) { const p = D.patients.find(x => x.uhid.toLowerCase() === val('l_uhid').toLowerCase()); if (p) pid = p.id; }
   const proc = val('l_proc') === '__other' ? val('l_other') : val('l_proc'); if (!proc) return toast('Choose a procedure');
   const data = { proc, cat: (logProcs().find(p => p[0] === proc) || [, 'Other'])[1], role: getChips('l_role'), date: val('l_date'), year: val('l_year'), indication: val('l_ind'), site: val('l_site'), supervisor: val('l_sup'), notes: val('l_notes'), pid, vid: el.dataset.vid || null };
+  const ex = el.dataset.id ? D.logbook.find(l => l.id === el.dataset.id) : null, linked = !!surgOtOfLog(D, ex);
+  if (linked) { const err = surgLogEditErr(D, ex, data, today()); if (err) return toast(err); if (ex.proc === data.proc) data.cat = ex.cat; }
   D.settings.lastSup = data.supervisor;
-  if (el.dataset.id) Object.assign(D.logbook.find(l => l.id === el.dataset.id), data); else D.logbook.push(Object.assign({ id: uid() }, data));
+  if (el.dataset.id) { Object.assign(ex, data); if (linked) surgPullLog(D, ex); } else D.logbook.push(Object.assign({ id: uid() }, data));
   Store.save(); toast('Logged'); history.back();
 };
-ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.id))) return toast('This entry is signed and locked'); if (!(await uiConfirm('Delete entry?'))) return; D.logbook = D.logbook.filter(l => l.id !== el.dataset.id); Store.save(); history.back(); };
+ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.id))) return toast('This entry is signed and locked'); if (!(await uiConfirm(surgOtOfLog(D, D.logbook.find(l => l.id === el.dataset.id)) ? 'Delete this logbook entry? The operation stays in the OT log, and saving it again puts the entry back.' : 'Delete entry?'))) return; D.logbook = D.logbook.filter(l => l.id !== el.dataset.id); Store.save(); history.back(); };
 function vTargets() {
   setTitle('Logbook targets');
   main().innerHTML = `<p class="small muted">Defaults are placeholders. Set these to your department's / university's minimum requirements for the full residency.</p>
@@ -490,6 +494,7 @@ function vMore() {
   if (amAdmin()) t.unshift(['#/admin', 'shield', 'Admin']);
   if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
   if (typeof medOn === 'function' && medOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/med', 'steth', 'Medicine']);
+  if (typeof surgOn === 'function' && surgOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/surg', 'steth', 'Surgery']);
   if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
   const ph = [...D.photos].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   main().innerHTML = `${inviteCardHTML()}<section class="prof">

@@ -2,7 +2,8 @@
    Data only. Clinical data: depts/surgery-data.js (SURG_DATA, incl. ASA / wound class / Clavien-Dindo / NCEPOD
    classifications for the OT log); calculators: depts/surgery-calc.js (SURG_CALC, kept out of the Derma SCORES list);
    NMC competencies/procedures: depts/surgery-nmc.js (SURG_NMC). Under PGMER-2023 every operation is logged for MS,
-   with the resident's role. Session B (19 Dec) adds the screens: OT log, WHO surgical safety checklist, op notes. */
+   with the resident's role. Workflows (OT log, WHO surgical safety checklist, operation note, calculators, formulary):
+   web/src/surg.js + surg-core.js (Session B); the checklist itself is data in depts/surgery-who.js (SURG_WHO). */
 registerDept({
   id: 'surgery',
   name: 'General Surgery',
@@ -24,9 +25,14 @@ registerDept({
   competencies: SURG_NMC.competencies,
   thesisScales: SURG_DATA.thesisScales,
   templates: SURG_DATA.templates,
-  /* Screens arrive in Session B (19 Dec): OT log, WHO checklist, op notes. Until then the shared NMC hub and
-     logbook use this pack's procedures (with the expected P/A/O role) when Surgery is the active department. */
-  workflows: []
+  /* Session B screens (web/src/surg.js, route #/surg): descriptors only, no clinical values */
+  workflows: [
+    { id: 'ot', name: 'OT log', route: '#/surg?s=ot' },
+    { id: 'who', name: 'WHO surgical safety checklist', route: '#/surg?s=who' },
+    { id: 'note', name: 'Operation note', route: '#/surg?s=note' },
+    { id: 'calc', name: 'Calculators', route: '#/surg?s=calc' },
+    { id: 'form', name: 'Formulary', route: '#/surg?s=form' }
+  ]
 });
 
 if (typeof module !== 'undefined') module.exports = { SURGERY: getDept('surgery') };

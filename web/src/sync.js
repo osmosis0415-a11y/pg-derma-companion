@@ -59,6 +59,11 @@ function mergeDB(base, local, remote) {
   out.thesis = merge3Val(base ? base.thesis : undefined, local.thesis, remote.thesis);
   if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
   if (local.med || remote.med) out.med = mergeMed(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta) */
+  if (local.surg || remote.surg) { const m = mergeSurg(base && base.surg, local.surg, remote.surg, out.logbook); if (m) out.surg = m; else delete out.surg; }   /* D.surg (Surgery, beta) */
+  /* Records of a patient deleted on the other phone go too (only when both patient lists are readable) */
+  const live = Array.isArray(local.patients) && Array.isArray(remote.patients) && Array.isArray(out.patients) ? new Set(out.patients.map(p => p.id)) : null;
+  if (live && nmcPlain(out.med)) for (const k of Object.keys(out.med)) if (Array.isArray(out.med[k])) out.med[k] = out.med[k].filter(r => !(r && typeof r.pid === 'string' && r.pid && !live.has(r.pid)));
+  if (out.surg) surgAfterMerge(out, [local, remote, base], live, typeof surgCtx === 'function' ? surgCtx() : {});
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
@@ -99,7 +104,7 @@ function mergeNmc(b, l, r) {
 /* D.med (Medicine, beta): per-record like D.nmc; drug-chart orders edited on both devices merge per field, and the
    administration ticks (given: {date: [times]}) are unioned, so a dose ticked on one phone and a stop on the other both survive. */
 const medGivenUnion = (...gs) => { const o = {};
-  for (const g of gs) if (nmcPlain(g)) for (const k of nmcKeys(g)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(g[k])) o[k] = [...new Set([...(o[k] || []), ...g[k].filter(t => typeof t === 'string')])].sort();
+  for (const g of gs) if (nmcPlain(g)) for (const k of nmcKeys(g)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(g[k])) o[k] = [...new Set([...(o[k] || []), ...g[k].filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t))])].sort();
   return o; };
 function mergeMedCharts(b, l, r) {
   const B = new Map(nmcArr(b).map(x => [x.id, x])), L = new Map(nmcArr(l).map(x => [x.id, x])), R = new Map(nmcArr(r).map(x => [x.id, x]));
@@ -116,6 +121,35 @@ function mergeMed(b, l, r) {
   l = nmcPlain(l); r = nmcPlain(r); b = nmcPlain(b) || {};
   if (l && r) o.charts = mergeMedCharts(b.charts, l.charts, r.charts);
   return o;
+}
+/* D.surg (Surgery, beta): one record per operation, complication, checklist and note. A record edited on both devices merges
+   per field, and the WHO checklist answers per item, so two phones can fill one checklist. An operation deleted on one device
+   but edited on the other, or whose logbook entry is signed, stays with its complications, checklist and notes.
+   Links to patients and the logbook are repaired afterwards by surgAfterMerge (surg-core.js). */
+const surgRecs = (x, child) => nmcArr(x).filter(e => surgRecOk(e, child));
+function mergeSurgRec(b, l, r, k) {
+  b = nmcPlain(b) || {}; const m = {};
+  for (const f of nmcKeys(l, r)) { const v = merge3Val(b[f], l[f], r[f]); if (v !== undefined) m[f] = v; }
+  const ed = [l.edited, r.edited].filter(surgStamp).sort().pop(); if (ed) m.edited = ed;
+  if (k === 'checks') {
+    for (const f of ['items', 'times']) { const bb = surgItems(b[f]), ll = surgItems(l[f]), rr = surgItems(r[f]), o = {};
+      for (const j of nmcKeys(ll, rr)) { const v = merge3Val(bb[j], ll[j], rr[j]); if (v !== undefined) o[j] = v; }
+      m[f] = o; }
+    if (typeof SURG_WHO !== 'undefined') surgWhoTimes(SURG_WHO, m, ed || new Date().toISOString());   /* each phone answered half: completed at the later edit */
+  }
+  return m;
+}
+function mergeSurg(b, l, r, logbook) {
+  const o = mergeNmc(b, l, r); if (!o) return undefined;
+  l = nmcPlain(l) || r; r = nmcPlain(r) || l; b = nmcPlain(b) || {};
+  const ids = x => new Set(surgRecs(x).map(e => e.id)), Lo = ids(l.ots), Ro = ids(r.ots);
+  const signed = new Set((Array.isArray(logbook) ? logbook : []).filter(e => e && e.otId && isLocked(e)).map(e => e.otId)), oneSide = id => Lo.has(id) !== Ro.has(id);
+  const merge = (k, keep) => { const c = k !== 'ots', B = surgRecs(b[k], c).filter(e => !keep(e)), L = surgRecs(l[k], c), R = surgRecs(r[k], c), at = a => new Map(a.map(e => [e.id, e])), bm = at(surgRecs(b[k], c)), lm = at(L), rm = at(R);
+    return merge3Arr(B, L, R).map(e => lm.has(e.id) && rm.has(e.id) ? mergeSurgRec(bm.get(e.id), lm.get(e.id), rm.get(e.id), k) : e); };
+  o.ots = merge('ots', e => signed.has(e.id) && oneSide(e.id));
+  const alive = new Set(o.ots.map(e => e.id));
+  for (const k of ['comps', 'checks', 'notes']) o[k] = merge(k, e => alive.has(e.otId) && oneSide(e.otId)).filter(e => alive.has(e.otId));
+  return JSON.parse(JSON.stringify(o));   /* own copy: the repair step must not edit the local database in place */
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };
 async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
@@ -285,7 +319,7 @@ const Sync = {
       await this.syncPhotos();
       D.sync.last = new Date().toISOString(); D.sync.fail = 0;   // local-only; read by the usage heartbeat
       this.set('ok', 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !$('#sheet').classList.contains('open')) render(); }
+      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !(typeof surgHold === 'function' && surgHold()) && !$('#sheet').classList.contains('open')) render(); }
     } catch (e) {
       this.quiet = false; console.warn('sync', e);
       if (e.code === 'drive/token') this.set('reconnect', 'Tap to reconnect Google Drive');
