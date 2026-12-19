@@ -10,10 +10,10 @@ Turn on **More → Settings → Beta departments**, then pick **General Surgery*
   - **WHO surgical safety checklist:** Sign In, Time Out and Sign Out for each operation. It shows the patient's recorded allergies and warns if you answer "no known allergy" when one is recorded. This is your training record, not the hospital's form.
   - **Operation note:** you write it, and the header fills in from the OT log. It prints without name or UHID unless you tick "include identifiers" for that one print.
   - **Calculators:** Alvarado, ASA, BISAP, Glasgow-Imrie, Glasgow-Blatchford, burns %TBSA and Parkland (both burns tools are for adults only). An unfinished score says "Incomplete", not 0.
-  - **Excel export** of the OT log has no name or UHID columns, and warns if you typed a name into the procedure or diagnosis.
+  - **Excel export** of the OT log has no name or UHID columns, and warns if the linked patient's name or UHID is typed in the procedure or diagnosis.
 - **Privacy fixes for everyone:**
   - Procedure names you type under "Other" now count as "Other" in the shared Batch comparison, so a patient detail typed there isn't shared.
-  - If you delete a patient on one phone, Medicine or Surgery records added for them on your other phone no longer come back after sync.
+  - If you delete a patient on one phone, Medicine or Surgery records added for them on your other phone are now removed at the next sync.
   - The delete-patient message now says that logbook and OT log entries stay as your training record.
 
 ## 2026-12-14 — Daily knowledge feed on Today
