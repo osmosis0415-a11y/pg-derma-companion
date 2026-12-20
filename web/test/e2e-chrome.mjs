@@ -215,4 +215,40 @@ await ev(`ACT.invadd({dataset:{pid:'${spid}'}})`); await sleep(300);
 await ev(`$('#i_type').value='Slit skin smear';$('#i_type').onchange({target:$('#i_type')});{const ss=$$('.ssi');ss[0].value='10';ss[1].value='2';ACT.invsave(document.querySelector('[data-act=invsave]'))}`); await sleep(300);
 chk('SSS BI clamped', await ev(`D.inv.find(i=>i.pid==='${spid}').bi`)===4);
 
+// 2026-12-20: a patient who missed W4 and comes at week 8 is recorded as W8, not W4
+await ev(`D.thesis={title:'T',scale:'PASI',weeks:[0,4,8,12],vars:[],groupA:'A',groupB:'B'};
+ D.patients.push({id:'tw',uhid:'TW-1',arm:'Case',studyId:'T900',enrolled:addDays(today(),-55),buckets:[],name:'Asha'});D.visits.push({id:'tw0',pid:'tw',date:addDays(today(),-55),label:'Baseline',dx:[]});Store.save()`);
+chk('missed W4 is chased while nothing later is recorded', await ev(`dueItems(0).some(d=>d.href==='#/patient/tw'&&d.title.startsWith('Thesis W4'))`));
+await ev(`location.hash='#/add?pid=tw'`); await sleep(400);
+chk('quick add preselects W8', await ev(`getChips('q_tv')==='W8' && $$('[data-group=q_tv] .chip').length===3`));
+await ev(`$('[data-act=qasave][data-then=open]').click()`); await sleep(500);
+chk('visit saved as W8', await ev(`V(ROUTE.id).label==='W8' && V(ROUTE.id).pid==='tw'`));
+await ev(`D.scores.push({id:'tws',vid:ROUTE.id,pid:'tw',scale:'PASI',inputs:{},total:5,date:today()})`);
+chk('export: W4 blank, score in W8', await ev(`(({rows:[h,...r]})=>{const x=r.find(a=>a[0]==='T900');return x[h.indexOf('PASI_W4')]===''&&x[h.indexOf('PASI_W8')]===5})(thesisRows(false))`));
+chk('missed W4 no longer overdue', await ev(`!dueItems(0).some(d=>d.href==='#/patient/tw')`));
+await ev(`location.hash='#/patient/tw'`); await sleep(400);
+chk('schedule shows missed + record link for that visit', await ev(`$('.sched').textContent.includes('missed') && !!$('.sched a[href="#/add?pid=tw&tv=W4"]')`)); await shot('21-schedule');
+await ev(`location.hash='#/add?pid=tw&tv=W4'`); await sleep(400); await shot('22-thesis-visit');
+chk('record link preselects its own visit', await ev(`getChips('q_tv')==='W4'`));
+await ev(`location.hash='#/add?r=9'`); await sleep(400);
+await ev(`$('#q_uhid').value='tw-1';$('[data-act=qasave][data-then=open]').click()`); await sleep(500);
+chk('typed UHID also uses the nearest visit', await ev(`V(ROUTE.id).label==='W12'`));
+// WhatsApp cards use the matching reminder, never an overdue or unrelated date
+await ev(`D.reminders.push({id:'w1',pid:'tw',type:'Review visit',date:addDays(today(),3),done:false},{id:'w2',pid:'tw',type:'Suture removal',date:addDays(today(),9),done:false},{id:'w3',pid:'tw',type:'HPE report collection',date:addDays(today(),-2),done:false})`);
+const wa = async t => { await ev(`location.hash='#/wa/tw?l=en&t=${t}'`); await sleep(300); return ev(`$('#wa_txt').value`); };
+const d3 = await ev(`fmt(addDays(today(),3))`), d9 = await ev(`fmt(addDays(today(),9))`);
+chk('biopsy card: suture removal date', (await wa('biopsy')).includes('Suture removal on '+d9) && await ev(`!$('#wa_nodate')`));
+chk('follow-up card: review date', (await wa('followup')).includes('on '+d3));
+chk('report card: overdue date left blank with a note', (await wa('report')).includes('ready by ____') && await ev(`$('#wa_nodate').textContent.includes('HPE report collection')`)); await shot('23-wa-blank');
+await ev(`$('#wa_ph').value='9876543210';$('#wa_savetpl').checked=true;window.open=()=>{};ACT.wasend()`); await sleep(200);
+chk('blank date is saved as {date}', await ev(`D.templates.report.en.includes('{date}') && !D.templates.report.en.includes('____')`));
+await ev(`D.reminders.push({id:'w4',pid:'tw',type:'Lab report',date:addDays(today(),9),done:false})`); await ev(`location.hash='#/home'`); await sleep(200);
+chk('saved template fills the next date', (await wa('report')).includes('ready by '+d9));
+// Home "Reports to trace" goes down once a report is correlated; Cancel does not correlate
+await ev(`D.inv=[{id:'i1',pid:'tw',type:'Skin biopsy (HPE)',sent:today(),status:'traced'}];window.__dlgQueue=[null];ACT.invnext({dataset:{id:'i1'}})`); await sleep(300);
+chk('cancel leaves report open', await ev(`D.inv[0].status==='traced'`));
+await ev(`location.hash='#/home'`); await sleep(400); const openR = await ev(`$('#main').textContent.includes('1 open')`);
+await ev(`window.__dlgQueue=['Psoriasis'];ACT.invnext({dataset:{id:'i1'}})`); await sleep(400);
+chk('home report count clears when correlated', openR && await ev(`D.inv[0].status==='done' && !$('#main').textContent.includes('1 open') && $('#main').textContent.includes('All clear')`));
+
 console.log('ERRORS', JSON.stringify(errs,null,1)); process.exit(0);

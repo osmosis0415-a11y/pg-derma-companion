@@ -198,7 +198,7 @@ ACT.invsave = el => {
   if (el.dataset.id) Object.assign(D.inv.find(x => x.id === el.dataset.id), data); else D.inv.push(Object.assign({ id: uid(), status: 'sent' }, data));
   Store.save(); closeSheet(); render();
 };
-ACT.invnext = async el => { const i = D.inv.find(x => x.id === el.dataset.id); if (i.status === 'sent') { i.status = 'traced'; i.traced = today(); } else { if (!i.result) { const r = await uiPrompt('Final report / correlation summary'); if (r) i.result = r; } i.status = 'done'; i.done = today(); const v = i.vid && V(i.vid); if (v && i.type === 'Skin biopsy (HPE)' && !v.finalDx && i.result) v.finalDx = i.result; } Store.save(); render(); };
+ACT.invnext = async el => { const i = D.inv.find(x => x.id === el.dataset.id); if (i.status === 'sent') { i.status = 'traced'; i.traced = today(); } else { if (!i.result) { const r = await uiPrompt('Final report / correlation summary'); if (r === null) return; if (r) i.result = r; } i.status = 'done'; i.done = today(); const v = i.vid && V(i.vid); if (v && i.type === 'Skin biopsy (HPE)' && !v.finalDx && i.result) v.finalDx = i.result; } Store.save(); render(); };
 ACT.invdel = el => { D.inv = D.inv.filter(x => x.id !== el.dataset.id); Store.save(); closeSheet(); render(); };
 
 /* ---------- CALENDAR / REMINDERS ---------- */
@@ -353,7 +353,7 @@ function vThesis() {
   const T = D.thesis; setTitle('Thesis tracker', false, `<a class="icon" href="#/thesis-setup">⚙️</a>`);
   const pts = D.patients.filter(p => p.arm), A = pts.filter(p => p.arm === 'Case'), B = pts.filter(p => p.arm === 'Control');
   const act = l => l.filter(p => !p.dropout).length;
-  const overdue = pts.filter(p => !p.dropout).flatMap(p => thesisSchedule(p).filter(s => !s.visit && s.due < today()).map(s => ({ p, s })));
+  const overdue = pts.filter(p => !p.dropout).flatMap(p => thesisSchedule(p).filter(s => !s.visit && !s.missed && s.due < today()).map(s => ({ p, s })));
   const gauge = (n, t, l) => `<div class="gauge"><div class="row between"><b>${l}</b><span>${n}/${t}</span></div><div class="bar"><i style="width:${t ? Math.min(100, n / t * 100) : 0}%"></i></div></div>`;
   const lastLabel = wkLabel(T.weeks.at(-1));
   main().innerHTML = `<div class="card"><h3>${esc(T.title || 'Untitled thesis')}</h3><p class="small muted">${esc(T.scale || 'No primary scale')} · visits ${T.weeks.map(wkLabel).join(', ')} · ${esc(T.blinding || '')}</p>
@@ -411,7 +411,7 @@ function vAnalytics() {
   const A = D.patients.filter(p => p.arm === 'Case' && !p.dropout).length, B = D.patients.filter(p => p.arm === 'Control' && !p.dropout).length;
   main().innerHTML = `${chips('ay', ['JR1', 'JR2', 'JR3'], yr)}
   <div class="card"><h3>Logbook quota — ${yr} (performed vs yearly share of target)</h3>${procs.slice(0, 20).map(([nm, n, t]) => `<div class="hbar"><span>${esc(nm)}</span><div class="bar"><i style="width:${t ? Math.min(100, n / t * 100) : 100}%" class="${t && n >= t ? 'ok' : ''}"></i></div><b>${n}/${t}</b></div>`).join('') || '<p class="muted">No targets set</p>'}</div>
-  <div class="card"><h3>Thesis recruitment</h3>${D.thesis ? `<div class="hbar"><span>Group A</span><div class="bar"><i style="width:${Math.min(100, A / Math.max(1, D.settings.sampleCase) * 100)}%"></i></div><b>${A}/${D.settings.sampleCase}</b></div><div class="hbar"><span>Group B</span><div class="bar"><i style="width:${Math.min(100, B / Math.max(1, D.settings.sampleControl) * 100)}%"></i></div><b>${B}/${D.settings.sampleControl}</b></div><p class="small">Overdue follow-ups: <b>${D.patients.filter(p => p.arm && !p.dropout).flatMap(p => thesisSchedule(p).filter(s => !s.visit && s.due < today())).length}</b></p>` : '<p class="muted">Thesis not set up</p>'}</div>
+  <div class="card"><h3>Thesis recruitment</h3>${D.thesis ? `<div class="hbar"><span>Group A</span><div class="bar"><i style="width:${Math.min(100, A / Math.max(1, D.settings.sampleCase) * 100)}%"></i></div><b>${A}/${D.settings.sampleCase}</b></div><div class="hbar"><span>Group B</span><div class="bar"><i style="width:${Math.min(100, B / Math.max(1, D.settings.sampleControl) * 100)}%"></i></div><b>${B}/${D.settings.sampleControl}</b></div><p class="small">Overdue follow-ups: <b>${D.patients.filter(p => p.arm && !p.dropout).flatMap(p => thesisSchedule(p).filter(s => !s.visit && !s.missed && s.due < today())).length}</b></p>` : '<p class="muted">Thesis not set up</p>'}</div>
   <div class="card"><h3>Case mix</h3><div class="donutrow"><svg viewBox="0 0 40 40" class="donut">${donut}</svg><div>${Object.entries(mix).map(([k, n]) => `<div class="leg"><i style="background:${colors[k]}"></i>${DX_CAT[k]} <b>${n}</b> <small>(${Math.round(n / tot * 100)}%)</small></div>`).join('')}</div></div></div>
   <div class="card"><h3>Visits — last 6 months</h3><div class="cols">${months.map((m, i) => `<div><i style="height:${mv[i] / mx * 100}%"></i><b>${mv[i]}</b><small>${MON[+m.slice(5) - 1]}</small></div>`).join('')}</div></div>
   <div class="card"><h3>Academic buckets</h3>${BUCKETS.map(b => `<div class="hbar"><span>${b}</span><div class="bar"><i style="width:${D.patients.length ? D.patients.filter(p => (p.buckets || []).includes(b)).length / D.patients.length * 100 : 0}%"></i></div><b>${D.patients.filter(p => (p.buckets || []).includes(b)).length}</b></div>`).join('')}</div>`;

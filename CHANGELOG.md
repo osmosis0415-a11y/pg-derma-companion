@@ -2,6 +2,15 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-20 — Thesis visits, care-card dates and report count fixed
+- **Thesis visits now go into the right week.** If a patient missed W4 and came at week 8, the app saved that visit as W4, so the PASI/VASI and CRF values landed in the W4 column of your SPSS export. Now:
+  - A new visit is matched to the scheduled visit **closest to today's date**. For an enrolled patient, "+ Visit" shows a **Thesis visit** choice with due dates, so you can change it before saving.
+  - A visit that was skipped shows as **"missed"** on the patient's schedule. It stays blank in the export and stops appearing as overdue. You can still tap *record* to fill it in.
+  - **Please check visits you have already saved.** If a patient missed a visit before this update, later visits may carry the wrong week. Open the visit and correct **Visit label** and the export will follow.
+- **WhatsApp care cards pick the right date.** The biopsy card now uses only the patient's *Suture removal* reminder, and the report card only an *HPE report* or *Lab report* reminder. Before, they took whichever reminder came next, so a review date could be sent as the suture removal date. Overdue dates are never used. If there is no matching reminder, the date stays blank and a note asks you to fill it in.
+- **Today → "Reports to trace"** now goes down when you mark a report as correlated. Before, it kept counting finished reports.
+- **Investigations:** tapping Cancel when asked for the final report no longer marks it as correlated.
+
 ## 2026-12-19 — General Surgery (Beta)
 Turn on **More → Settings → Beta departments**, then pick **General Surgery**. Dermatology and Medicine screens stay the same.
 - **Surgery pack:** 86 diagnoses with ICD-10 codes, 41 investigations, 37 adult drugs with sources, 23 NMC competencies and 66 logbook procedures with the expected role. The clinical content has not been checked by a surgeon yet, and the NMC lists are marked "verify with curriculum".

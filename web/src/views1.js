@@ -38,12 +38,21 @@ const wkLabel = w => (+w === 0 ? 'Baseline' : 'W' + w);
 function thesisSchedule(p) {
   if (!D.thesis || !p.arm || !p.enrolled) return [];
   const vs = visitsOf(p.id);
-  return D.thesis.weeks.map(w => { const label = wkLabel(w); return { w, label, due: addDays(p.enrolled, w * 7), visit: vs.find(v => v.label === label) }; });
+  const sc = D.thesis.weeks.map(w => { const label = wkLabel(w); return { w, label, due: addDays(p.enrolled, w * 7), visit: vs.find(v => v.label === label) }; });
+  /* Not recorded, but a later scheduled visit is: the patient missed it. It stays blank in the export and is no longer chased as overdue. */
+  sc.forEach((s, i) => { s.missed = !s.visit && sc.slice(i + 1).some(x => x.visit); });
+  return sc;
+}
+/* The unrecorded thesis visit whose due date is closest to `date` (a patient who missed W4 and comes at week 8 is W8, not W4).
+   Visits already missed are only filled when picked by hand. */
+function nearestThesisSlot(sched, date) {
+  const gap = s => Math.abs(daysBetween(s.due, date));
+  return sched.filter(s => !s.visit && !s.missed).reduce((b, s) => (!b || gap(s) < gap(b) ? s : b), null);
 }
 function dueItems(horizon = 0) {
   const t = today(), lim = addDays(t, horizon), out = [];
   for (const r of D.reminders) if (!r.done && r.date <= lim) out.push({ kind: 'rem', date: r.date, title: r.type, sub: ptLabel(P(r.pid)) + (r.note ? ' · ' + r.note : ''), href: r.pid ? '#/patient/' + r.pid : '#/cal', id: r.id });
-  for (const p of D.patients) if (p.arm && !p.dropout) for (const s of thesisSchedule(p)) if (!s.visit && s.due <= addDays(lim, 3)) out.push({ kind: 'thesis', date: s.due, title: 'Thesis ' + s.label + ' (' + p.arm + ')', sub: ptLabel(p), href: '#/patient/' + p.id });
+  for (const p of D.patients) if (p.arm && !p.dropout) for (const s of thesisSchedule(p)) if (!s.visit && !s.missed && s.due <= addDays(lim, 3)) out.push({ kind: 'thesis', date: s.due, title: 'Thesis ' + s.label + ' (' + p.arm + ')', sub: ptLabel(p), href: '#/patient/' + p.id });
   for (const i of D.inv) if (i.status === 'sent') { const d = addDays(i.sent, INV_DAYS[i.type] ?? 5); if (d <= lim) out.push({ kind: 'inv', date: d, title: 'Trace: ' + i.type, sub: ptLabel(P(i.pid)), href: '#/inv' }); }
   for (const e of (D.batch?.events || [])) if (e.date >= t && e.date <= lim) out.push({ kind: 'batch', date: e.date, title: e.type + ': ' + e.title, sub: [e.time, e.venue, e.presenter].filter(Boolean).join(' · ') || D.batch.name, href: '#/batch' });
   for (const i of D.inv) if (i.status === 'traced') { const d = addDays(i.traced || i.sent, 2); if (d <= lim) out.push({ kind: 'inv', date: d, title: 'Correlate: ' + i.type, sub: ptLabel(P(i.pid)) + ' — update final diagnosis', href: '#/inv?c=traced' }); }
@@ -69,7 +78,7 @@ function vHome() {
   const tgt = logProcs().reduce((a, p) => a + (procTarget(p[0]) || 0), 0);
   const thA = D.patients.filter(p => p.arm === 'Case' && !p.dropout).length, thB = D.patients.filter(p => p.arm === 'Control' && !p.dropout).length;
   const thT = (+D.settings.sampleCase || 0) + (+D.settings.sampleControl || 0);
-  const invOpen = D.inv.filter(i => i.status !== 'correlated').length;
+  const invOpen = D.inv.filter(i => i.status !== 'done').length;
   const prog = (href, icon, label, n, of, sub) => { const pc = of ? Math.min(100, Math.round(n / of * 100)) : 0;
     return `<a class="pg" href="${href}"><span class="pgi">${ic(icon)}</span><span class="pgb"><span class="row between"><b>${esc(label)}</b><small>${of ? n + ' / ' + of : esc(sub || '')}</small></span>${of ? `<span class="bar"><i style="width:${pc}%" class="${pc >= 100 ? 'ok' : ''}"></i></span>` : ''}</span></a>`; };
   const quick = [AppCfg.home === 'bento' ? ['#/inv', 'flask', 'Reports'] : ['#/add', 'plus', 'New case'], ['#/logadd', 'book', 'Log procedure'], ['#/vault', 'image', 'Photos'], ['#/formulary', 'pill', 'Formulary']];
@@ -152,11 +161,13 @@ function vPatients() {
 function vAdd() {
   const ex = ROUTE.q.pid ? P(ROUTE.q.pid) : null;
   setTitle(ex ? 'New visit' : 'Quick add');
+  const open = ex ? thesisSchedule(ex).filter(s => !s.visit) : [], slot = open.find(s => s.label === ROUTE.q.tv) || nearestThesisSlot(open, today());
   const allDx = [...DX.D, ...DX.V, ...DX.L, ...DX.A];
   const fav = (D.settings.favDx || ['Psoriasis', 'Dermatophytosis (Tinea)', 'Acne vulgaris', 'Vitiligo', 'Melasma', 'Scabies', 'Urticaria', 'Atopic dermatitis', 'Alopecia areata', 'Leprosy – BT']);
   main().innerHTML = `<form id="qa" class="form" autocomplete="off">
   <label>UHID / OPD no. *<div class="inrow"><input id="q_uhid" required value="${esc(ex?.uhid || '')}" placeholder="e.g. 2026-123456" inputmode="text">${'BarcodeDetector' in window ? '<button type="button" class="mic" data-act="scan" aria-label="Scan barcode">▥</button>' : ''}</div></label>
   <div id="exnote"></div>
+  ${open.length ? `<label>Thesis visit${chips('q_tv', open.map(s => [s.label, s.label + ' · ' + fmt(s.due)]), slot ? slot.label : '')}</label>` : ''}
   <div class="grid2"><label>Name (optional)<div class="inrow"><input id="q_name" value="${esc(ex?.name || '')}">${mic('q_name')}</div></label>
   <label>Phone (for WhatsApp)<input id="q_phone" type="tel" inputmode="tel" value="${esc(ex?.phone || '')}"></label></div>
   <div class="grid2"><label>Age<input id="q_age" type="number" inputmode="numeric" min="0" max="120" value="${esc(ex?.age || '')}"></label>
@@ -195,14 +206,14 @@ ACT.qasave = async btn => {
   const bk = getChips('q_bk'); p.buckets = [...new Set([...(p.buckets || []).filter(b => b !== 'Routine' || bk.includes('Routine')), ...bk])];
   if (dx.length) p.dx = [...new Set([...(p.dx || []), ...dx])];
   if (D.thesis && !p.arm && (bk.includes('Thesis Case') || bk.includes('Thesis Control'))) { p.arm = bk.includes('Thesis Case') ? 'Case' : 'Control'; p.enrolled = today(); p.studyId = nextStudyId(); }
-  const sched = thesisSchedule(p), nextS = sched.find(s => !s.visit);
+  const sched = thesisSchedule(p), tv = loaded ? getChips('q_tv') : '', nextS = sched.find(s => !s.visit && s.label === tv) || nearestThesisSlot(sched, today());
   const nVis = visitsOf(p.id).length;
   const v = { id: uid(), pid: p.id, date: today(), created: new Date().toISOString(), label: nextS ? nextS.label : (nVis ? 'Visit ' + (nVis + 1) : 'First visit'), dx, notes: val('q_notes'), crf: {}, ae: [] };
   D.visits.push(v);
   const fu = getChips('q_fu'); if (fu) D.reminders.push({ id: uid(), pid: p.id, type: p.arm ? 'Thesis follow-up' : 'Review visit', date: addDays(today(), +fu), note: dx.join(', '), done: false });
   Store.save();
   const then = btn.dataset.then;
-  toast(isNew ? 'Patient saved' : 'Visit added');
+  toast((isNew ? 'Patient saved' : 'Visit added') + (nextS ? ' · thesis ' + nextS.label : ''));
   if (then === 'photo') go('#/cam/' + v.id); else if (then === 'next') { go('#/add?r=' + Date.now()); } else go('#/visit/' + v.id);
 };
 /* Scan the UHID barcode / QR on the OPD slip (Android Chrome BarcodeDetector, on-device) */
@@ -250,7 +261,7 @@ function patientDetailHTML(p) {
       <button class="btn sm ghost" data-act="invadd" data-pid="${p.id}">Investigation</button>
     </div>
   </div>
-  ${sched.length ? `<div class="card"><h3>Thesis schedule ${p.dropout ? '<span class="badge red">Dropout</span>' : ''}</h3><div class="sched">${sched.map(s => `<div class="sitem ${s.visit ? 'done' : s.due < today() ? 'late' : ''}"><b>${s.label}</b><small>${fmt(s.due)}</small>${s.visit ? `<a href="#/visit/${s.visit.id}">✓ open</a>` : `<a href="#/add?pid=${p.id}">record</a>`}</div>`).join('')}</div>
+  ${sched.length ? `<div class="card"><h3>Thesis schedule ${p.dropout ? '<span class="badge red">Dropout</span>' : ''}</h3><div class="sched">${sched.map(s => `<div class="sitem ${s.visit ? 'done' : s.missed ? '' : s.due < today() ? 'late' : ''}"><b>${s.label}</b><small>${fmt(s.due)}</small>${s.visit ? `<a href="#/visit/${s.visit.id}">✓ open</a>` : `${s.missed ? '<small>missed</small>' : ''}<a href="#/add?pid=${p.id}&tv=${encodeURIComponent(s.label)}">record</a>`}</div>`).join('')}</div>
    <label class="row small"><input type="checkbox" data-act="dropout" data-id="${p.id}" ${p.dropout ? 'checked' : ''}> Mark as dropout / lost to follow-up</label></div>` : ''}
   ${ph.length ? `<div class="card"><div class="row between"><h3>Photos (${ph.length})</h3><a class="link" href="#/vault?pid=${p.id}">All ›</a></div><div class="thumbs">${ph.slice(-8).reverse().map(x => `<a href="#/photo/${x.id}"><img data-pid="${x.id}" data-thumb="1" alt=""><small>${esc(x.cat)}</small></a>`).join('')}</div></div>` : ''}
   <div class="card"><h3>Visits</h3>${vs.map(v => { const sc = D.scores.filter(s => s.vid === v.id); return `<a class="li" href="#/visit/${v.id}"><div><b>${esc(v.label)}</b> <small class="muted">${fmt(v.date)}</small><small>${esc((v.dx || []).join(', '))}${sc.length ? ' · ' + sc.map(s => s.scale + ' ' + s.total).join(', ') : ''}</small></div><span>›</span></a>`; }).join('') || '<p class="muted">No visits</p>'}</div>
@@ -406,20 +417,31 @@ ACT.pinsel = async el => { const x = D.pins.find(p => p.id === el.dataset.id); c
 
 /* ---------- WHATSAPP CARE CARDS ---------- */
 let WA_SUBS = {};
+/* The date that goes into a care card: the patient's next reminder of the kind the card talks about, never an overdue one.
+   Biopsy and report cards never borrow another kind of date; left as ____ for the resident to fill in. */
+const WA_DATE = { biopsy: ['Suture removal'], report: ['HPE report collection', 'Lab report'] };
+const WA_REVIEW = ['Review visit', 'Thesis follow-up'];
+function waDate(pid, tid) {
+  const up = D.reminders.filter(r => r.pid === pid && !r.done && r.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+  const r = up.find(r => (WA_DATE[tid] || WA_REVIEW).includes(r.type)) || (WA_DATE[tid] ? null : up[0]);
+  return r ? fmt(r.date) : '____';
+}
 function vWA() {
   const p = P(ROUTE.id); if (!p) return go('#/patients');
   setTitle('WhatsApp care card');
   const lang = ['en', 'hi', 'te'].includes(ROUTE.q.l) ? ROUTE.q.l : (D.settings.lang || 'en'), tid = WA_TEMPLATES.some(t => t.id === ROUTE.q.t) ? ROUTE.q.t : 'biopsy';
   const T = WA_TEMPLATES.find(t => t.id === tid), custom = (D.templates[tid] || {})[lang];
-  const next = D.reminders.filter(r => r.pid === p.id && !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const subs = { name: p.name || 'Patient', date: next ? fmt(next.date) : '____', plan: 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week' };
+  const raw = (custom || T[lang]).replaceAll('____', '{date}'); /* templates saved earlier with a blank date get their date back */
+  const date = waDate(p.id, tid), noDate = date === '____' && raw.includes('{date}');
+  const subs = { name: p.name || 'Patient', date, plan: 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week' };
   WA_SUBS = subs;
-  const text = (custom || T[lang]).replaceAll('{name}', p.name || 'Patient').replaceAll('{date}', next ? fmt(next.date) : '____').replaceAll('{plan}', 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week');
+  const text = raw.replaceAll('{name}', p.name || 'Patient').replaceAll('{date}', date).replaceAll('{plan}', 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week');
   main().innerHTML = `<a class="crumb" href="#/patient/${p.id}">‹ ${esc(ptLabel(p))}</a>
   ${chips('wl', [['en', 'English'], ['hi', 'हिन्दी'], ['te', 'తెలుగు']], lang)}
   <div class="chips scroll">${WA_TEMPLATES.map(t => `<a class="chip${t.id === tid ? ' on' : ''}" href="#/wa/${p.id}?t=${t.id}&l=${lang}">${t.title}</a>`).join('')}</div>
   <div class="form card"><label>Phone<input id="wa_ph" type="tel" value="${esc(p.phone || '')}" placeholder="10-digit mobile"></label>
   <label>Message (edit freely)<textarea id="wa_txt" rows="12">${esc(text)}</textarea></label>
+  ${noDate ? `<p class="warn small" id="wa_nodate">No upcoming ${esc((WA_DATE[tid] || ['Review visit'])[0])} reminder for this patient, so the date is blank. Fill in ____ before sending.</p>` : ''}
   <label class="row small"><input type="checkbox" id="wa_savetpl"> Save my edits as the default for this template & language</label>
   <div class="actions"><button class="btn ghost" data-act="wacopy">Copy</button><button class="btn wa" data-act="wasend">Open in WhatsApp</button></div>
   <p class="small muted">Opens a chat via wa.me — the number is not saved to your contacts.</p></div>`;
@@ -429,7 +451,7 @@ ACT.wacopy = () => { navigator.clipboard?.writeText(val('wa_txt')).then(() => to
 ACT.wasend = () => {
   let ph = val('wa_ph').replace(/\D/g, ''); if (ph.length === 11 && ph[0] === '0') ph = ph.slice(1); if (ph.length === 10) ph = '91' + ph;
   if (ph.length < 11) return toast('Enter a valid phone number');
-  if ($('#wa_savetpl').checked) { const tid = ROUTE.q.t || 'biopsy', l = ROUTE.q.l || D.settings.lang || 'en'; let raw = val('wa_txt'); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
+  if ($('#wa_savetpl').checked) { const tid = ROUTE.q.t || 'biopsy', l = ROUTE.q.l || D.settings.lang || 'en'; let raw = val('wa_txt'); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); raw = raw.replaceAll('____', '{date}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
   const p = P(ROUTE.id); if (p && !p.phone) p.phone = val('wa_ph'); Store.save();
   window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(val('wa_txt')), '_blank');
 };
