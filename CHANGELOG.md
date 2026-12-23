@@ -2,6 +2,13 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-23 — QBank and theory papers for MD residents
+- **Study → QBank** (replaces the MCQs tile): questions by topic, with your accuracy for each. Make a custom module by topic, level, number, and "not attempted / got wrong / bookmarked".
+- **After you answer an MD question, every option is explained**, not just the right one. The heart bookmarks a question, **Redo mistakes** brings back the ones you got wrong, and the end of a module offers the ones you just missed.
+- **Theory papers:** Papers I to IV, 10 questions of 10 marks each. Write your answer, open the model answer, tick the points you covered and save your marks.
+- **Nothing new reaches residents without approval.** 60 MD-level MCQs and 40 theory answers wait in **QBank → Review questions** (admin only). Approve, or mark "Needs a fix" with a note. If an approved item is edited later, it needs approval again.
+- **Fixed:** in the Bento, X Dark and Obsidian themes, the text on marked right and wrong answers could be almost invisible, depending on the phone's light or dark setting.
+
 ## 2026-12-20 — Thesis visits, care-card dates and report count fixed
 - **Thesis visits now go into the right week.** If a patient missed W4 and came at week 8, the app saved that visit as W4, so the PASI/VASI and CRF values landed in the W4 column of your SPSS export. Now:
   - A new visit is matched to the scheduled visit **closest to today's date**. For an enrolled patient, "+ Visit" shows a **Thesis visit** choice with due dates, so you can change it before saving.
