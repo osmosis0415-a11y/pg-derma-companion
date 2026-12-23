@@ -119,6 +119,7 @@ function vStudy() {
     <div class="wk">${week.map(w => `<span class="${w.ok ? 'ok' : w.some ? 'some' : ''}${w.d === today() ? ' td' : ''}"><i></i>${'SMTWTFS'[new Date(w.d).getDay()]}</span>`).join('')}</div>
     <div class="bar big"><i style="width:${pc}%" class="${pc >= 100 ? 'ok' : ''}"></i></div><p class="small muted" style="margin:6px 0 12px">${n} / ${goal} today</p>
     <button class="btn wide" data-act="studygo" data-m="daily">${n >= goal ? 'Do a bonus set' : n ? 'Continue today\'s set' : 'Start today\'s set'}</button></section>
+  ${typeof Mentor !== 'undefined' ? `<a class="card studyhome" href="#/mentor">${ic('grad')}<span class="sh"><b>Study mentor</b><small class="muted">${s.mentor && s.mentor.plan && s.mentor.plan.d === today() ? `${s.mentor.plan.tasks.filter(t => Mentor.isDone(t)).length} of ${s.mentor.plan.tasks.length} tasks done today` : 'Your weak topics and a plan for today'}</small></span>›</a>` : ''}
   <div class="modes">
     <a data-act="studygo" data-m="cards">${ic('cards')}<b>Flashcards</b><small>${due ? due + ' due now' : cnt('card') + ' cards'}</small></a>
     <a href="#/qbank">${ic('check')}<b>QBank</b><small>${cnt('mcq')} questions</small></a>
@@ -172,12 +173,13 @@ function studyCelebrate() {
 }
 function studyDone() {
   const S = Study.sess, s = Study.st();
+  if (S.task) Mentor.finish(S.task);
   setTitle('Session done', true);
   const pc = S.answered ? Math.round(S.right / S.answered * 100) : null;
   main().innerHTML = `<section class="card donecard"><div class="flame big on">${ic('flame')}<b>${Study.streakNow()}</b></div>
     <h2>${S.hit ? 'Streak extended!' : Study.doneToday() >= s.goal ? 'Goal already done today' : 'Nice work'}</h2>
     <p class="muted">${S.items.length} items${pc != null ? ` · ${S.right}/${S.answered} correct (${pc}%)` : ''} · ${Study.doneToday()} today</p>
-    ${S.mode === 'qb' ? `<div class="btnrow center">${S.wrongIds.length ? `<button class="btn" data-act="qbretry">Redo the ${S.wrongIds.length} you missed</button>` : ''}<a class="btn${S.wrongIds.length ? ' ghost' : ''}" href="#/qbank">Back to QBank</a></div></section>` : `<div class="btnrow center"><button class="btn" data-act="studygo" data-m="${S.mode === 'daily' ? 'daily' : S.mode}" ${S.top ? `data-top="${esc(S.top)}"` : ''}>${S.mode === 'daily' ? 'Bonus set' : 'Another round'}</button><a class="btn ghost" href="#/study">Back to Study</a></div></section>`}`;
+    ${S.mode === 'qb' ? `<div class="btnrow center">${S.wrongIds.length ? `<button class="btn" data-act="qbretry">Redo the ${S.wrongIds.length} you missed</button>` : ''}<a class="btn${S.wrongIds.length ? ' ghost' : ''}" href="${S.task ? '#/mentor' : '#/qbank'}">Back to ${S.task ? 'your plan' : 'QBank'}</a></div></section>` : `<div class="btnrow center"><button class="btn" data-act="studygo" data-m="${S.mode === 'daily' ? 'daily' : S.mode}" ${S.top ? `data-top="${esc(S.top)}"` : ''}>${S.mode === 'daily' ? 'Bonus set' : 'Another round'}</button><a class="btn ghost" href="${S.task ? '#/mentor' : '#/study'}">Back to ${S.task ? 'your plan' : 'Study'}</a></div></section>`}`;
 }
 ACT.studyans = el => { const S = Study.sess, x = S.items[S.i]; if (S.revealed) return; S.pick = +el.dataset.i; S.revealed = true; S.answered++; if (S.pick === x.a) S.right++; else if (S.wrongIds) S.wrongIds.push(x.id); S.pendingHit = Study.touch(x, S.pick === x.a); render(); };
 ACT.studynext = () => { const S = Study.sess, x = S.items[S.i]; let hit = S.pendingHit; S.pendingHit = false; if (x.t === 'pearl') hit = Study.touch(x, true); studyAdvance(hit); };
@@ -185,7 +187,7 @@ ACT.studyreveal = () => { const S = Study.sess; S.guess = $('#spotguess') ? $('#
 ACT.studygrade = el => { const S = Study.sess; studyAdvance(Study.grade(S.items[S.i], +el.dataset.q)); };
 ACT.studyspot = el => { const S = Study.sess, ok = el.dataset.ok === '1'; S.answered++; if (ok) S.right++; studyAdvance(Study.touch(S.items[S.i], ok)); };
 ACT.studysave = () => { const S = Study.sess, x = S.items[S.i], s = Study.st(); if (s.saved[x.id]) delete s.saved[x.id]; else s.saved[x.id] = 1; Store.save(); toast(s.saved[x.id] ? 'Saved' : 'Removed from saved'); render(); };
-ACT.studyquit = () => { const qb = Study.sess && Study.sess.mode === 'qb'; Study.sess = null; go(qb ? '#/qbank' : '#/study'); };
+ACT.studyquit = () => { const qb = Study.sess && Study.sess.mode === 'qb'; const task = Study.sess && Study.sess.task; Study.sess = null; go(task ? '#/mentor' : qb ? '#/qbank' : '#/study'); };
 ACT.qbretry = () => { const ids = Study.sess.wrongIds; if (Study.start(ids.map(id => Study.byId(id)).filter(Boolean), { mode: 'qb' })) render(); };
 
 /* ---------- settings: daily goal + reminder ---------- */

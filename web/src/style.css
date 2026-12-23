@@ -828,3 +828,8 @@ body.th-clinical .ksum,body.th-clinical .kpearl p{font-family:"Source Serif 4",G
 .thp{display:flex;gap:10px;align-items:flex-start;padding:8px 0;line-height:1.5}.thp input{width:20px;height:20px;flex:none;margin:2px 0 0}
 .thbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.thbar b{font-size:18px}
 .opt.right span small,.opt.wrong span small{color:var(--ink);opacity:.9}
+/* Study mentor */
+.mtnote{border-left:4px solid var(--acc)}.mtnote p{margin:0;font-size:16.5px;line-height:1.5}
+.mtask{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}.mtask>div{flex:1;min-width:0}.mtask small{display:block;color:var(--mut);margin-top:2px;line-height:1.45}.mtask .btn{flex:none}
+.mtok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap}.mtok svg{width:18px;height:18px}
+.topics .mtl.weak{color:var(--ink);font-weight:700}
