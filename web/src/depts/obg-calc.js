@@ -21,10 +21,10 @@ const OBG_CALC = (() => {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const ymd = (y, m, d) => {
     if (blank(y) || blank(m) || blank(d)) return null;
-    const Y = Math.round(num(y)), M = Math.round(num(m)), D = Math.round(num(d));
-    if (Y < 1900 || Y > 2100 || M < 1 || M > 12 || D < 1 || D > 31) return null;
-    const t = Date.UTC(Y, M - 1, D), x = new Date(t);
-    return x.getUTCFullYear() === Y && x.getUTCMonth() === M - 1 && x.getUTCDate() === D ? t : null;
+    const Y = Math.round(num(y)), M = Math.round(num(m)), Dd = Math.round(num(d));
+    if (Y < 1900 || Y > 2100 || M < 1 || M > 12 || Dd < 1 || Dd > 31) return null;
+    const t = Date.UTC(Y, M - 1, Dd), x = new Date(t);
+    return x.getUTCFullYear() === Y && x.getUTCMonth() === M - 1 && x.getUTCDate() === Dd ? t : null;
   };
   const parseIso = s => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s == null ? '' : s).trim()); return m ? ymd(m[1], m[2], m[3]) : null; };
   const iso = t => new Date(t).toISOString().slice(0, 10);
@@ -133,7 +133,7 @@ const OBG_CALC = (() => {
   /* ---------- MEOWS (CEMACH 2007 recommended chart, as validated by Singh 2012) ----------
      Trigger: 1 red OR 2 yellow at the same time. 0 / blank = not recorded. */
   const MEOWS = {
-    full: 'MEOWS – Modified Early Obstetric Warning Score (CEMACH 2007)', max: 9,
+    full: 'MEOWS – Modified Early Obstetric Warning Score (CEMACH 2007)', max: 8,
     inputs: [
       { key: 'rr', label: 'Respiratory rate (/min)', type: 'num' },
       { key: 'spo2', label: 'SpO2 (%)', type: 'num' },
