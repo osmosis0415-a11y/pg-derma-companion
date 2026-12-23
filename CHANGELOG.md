@@ -2,6 +2,13 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-23 — Study mentor
+- **Study → Study mentor** looks at your own answers and tells you what to do today: redo mistakes, your weakest topic, a new topic, flashcards that are due and one theory answer. Tap **Start** on each; it ticks itself off.
+- New users begin with a 15-question baseline test across topics.
+- **Topic check** sorts every topic into Weak, Needs work, Not started or Good. A topic with fewer than 3 answers is not judged.
+- Set your **exam date** to see how many new questions a day you need, keeping the last 2 weeks for revision.
+- It works offline from fixed rules, not AI, and your results stay on your phone and in your own encrypted backup.
+
 ## 2026-12-23 — QBank and theory papers for MD residents
 - **Study → QBank** (replaces the MCQs tile): questions by topic, with your accuracy for each. Make a custom module by topic, level, number, and "not attempted / got wrong / bookmarked".
 - **After you answer an MD question, every option is explained**, not just the right one. The heart bookmarks a question, **Redo mistakes** brings back the ones you got wrong, and the end of a module offers the ones you just missed.
