@@ -180,7 +180,7 @@ Source: Calder AA, Embrey MP, Hillier K. J Obstet Gynaecol Br Commonw 1974;81:39
 | Pain score (0–3) | — | 2–3 |
 | Neurological response | Pain / unresponsive | Voice |
 
-**Trigger rule: 1 red OR 2 yellow at the same time → urgent obstetric review.** One yellow: repeat observations more often. A 0 or blank value counts as "not recorded". A temperature above 45 is assumed to be °F and ignored with a note. The number shown is the count of abnormal parameters (0–9); the band lists which are red / yellow.
+**Trigger rule: 1 red OR 2 yellow at the same time → urgent obstetric review.** One yellow: repeat observations more often. A 0 or blank value counts as "not recorded". A temperature above 45 is assumed to be °F and ignored with a note. The number shown is the count of abnormal parameters (0–8); the band lists which are red / yellow.
 Worked: HR 105 alone = 1 yellow, **no trigger**; HR 105 + RR 22 = 2 yellow, **TRIGGER**; SpO2 93% = 1 red, **TRIGGER**.
 Source: CEMACH, Saving Mothers' Lives 2003-2005 (2007) recommended MEOWS; parameters as validated by Singh S et al. Anaesthesia 2012;67:12-8, PMID 22066604 (sensitivity 89%, specificity 79%). Exact edge values are an app convention — Open question 17.
 
