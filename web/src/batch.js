@@ -72,7 +72,7 @@ ACT.fbcfgsave = () => {
   D.settings.fbConfig = cfg; Store.save(); Cloud.ready = null; toast('Firebase config saved'); render();
 };
 function signInHTML() {
-  return `<div class="card"><h3>Sign in to your batch hub</h3><p class="small muted">Only your name, residency year, batch events and (if you opt in) anonymous procedure counts are stored online. Patient data never leaves this phone unencrypted.</p>
+  return `<div class="card"><h3>Sign in to your batch hub</h3><p class="small muted">Only your name, residency year, batch events and (if you opt in) your procedure counts by name are stored online. Patient data never leaves this phone unencrypted.</p>
   <button class="btn gbtn" data-act="gsign2" style="width:100%"><span class="g">G</span> Continue with Google</button></div>`;
 }
 ACT.gsign2 = async () => { try { await googleSignIn(); render(); } catch (e) { toast(authMsg(e)); } };
@@ -135,7 +135,7 @@ function paintBatch() {
     const all = [...others.map(s => s.counts), ...(B().shareStats ? [mine] : [])];
     const procs = [...new Set([...PROCEDURES.map(p => p[0]), ...all.flatMap(c => Object.keys(c || {})), ...Object.keys(mine)])];
     const rows = procs.map(p => { const v = all.map(c => pick(c, p)).sort((a, b) => a - b); const n = v.length; const avg = n ? v.reduce((a, b) => a + b, 0) / n : 0; const med = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0; return { p, me: pick(mine, p), avg, med, max: n ? v[n - 1] : 0, n }; }).filter(r => r.me || r.max);
-    el.innerHTML = `<div class="card"><label class="row"><input type="checkbox" data-act="bshare" ${B().shareStats ? 'checked' : ''}> <span><b>Share my anonymous counts</b><br><small class="muted">Only procedure names and numbers — no name, no patients, no dates.</small></span></label></div>
+    el.innerHTML = `<div class="card"><label class="row"><input type="checkbox" data-act="bshare" ${B().shareStats ? 'checked' : ''}> <span><b>Share my procedure counts with the batch</b><br><small class="muted" id="bshare_note">If ticked, your batch receives how many of each procedure you have logged, by name (for example, number of deliveries, caesareans or MTPs), split by residency year and role. Batch members can read your counts; the app shows them only as averages. No patient data: no names, UHIDs, indications or dates.</small></span></label></div>
     ${chips('bly', ['All', 'JR1', 'JR2', 'JR3'], yr)}${chips('blr', [['P', 'Performed'], ['PA', 'Performed + Assisted'], ['A', 'Assisted'], ['O', 'Observed']], roleSel)}
     <p class="small muted">${all.length} resident(s) sharing${B().shareStats ? ' (including you)' : ''}. Bars: <b style="color:var(--acc)">you</b> vs batch average (line).</p>
     <div class="card">${all.length < 2 ? '<p class="muted small">Comparison appears once at least 2 residents share their counts.</p>' : ''}${rows.map(r => { const sc = Math.max(r.max, r.me, 1); return `<div class="cmprow"><div class="row between"><span>${esc(r.p)}</span><small>you <b>${r.me}</b> · avg ${r1(r.avg)} · median ${r1(r.med)} · top ${r.max}</small></div><div class="bar rel"><i style="width:${r.me / sc * 100}%"></i><em style="left:${r.avg / sc * 100}%"></em></div></div>`; }).join('') || '<p class="muted small">No procedures logged yet.</p>'}</div>
@@ -280,7 +280,7 @@ async function publishStats() { const f = Cloud.f; await f.setDoc(f.doc(Cloud.db
 ACT.bpub = () => { if (!B().shareStats) return toast('Turn on sharing first'); publishStats().then(() => toast('Counts updated'), e => toast(e.code || e.message)); };
 ACT.bshare = async el => {
   const on = el.checked; B().shareStats = on; Store.save();
-  try { if (on) { await publishStats(); toast('Sharing anonymous counts'); } else { await Cloud.f.deleteDoc(Cloud.f.doc(Cloud.db, 'batches', B().id, 'logstats', Cloud.user.uid)); toast('Your counts were removed'); } } catch (e) { toast(e.code || e.message); }
+  try { if (on) { await publishStats(); toast('Sharing your procedure counts'); } else { await Cloud.f.deleteDoc(Cloud.f.doc(Cloud.db, 'batches', B().id, 'logstats', Cloud.user.uid)); toast('Your counts were removed'); } } catch (e) { toast(e.code || e.message); }
   paintBatch();
 };
 ACT.binvite = () => { const url = location.origin + location.pathname + '#/batch?join=' + B().id; const msg = `Join our DVL batch hub on PG Derma Companion 🩺\n\n1. Open ${url}\n2. Install it (Add to Home screen) and set your PIN\n3. Sign in → batch code: ${B().id}`; if (navigator.share) navigator.share({ text: msg }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); };
