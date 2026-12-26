@@ -2,6 +2,19 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-26 — Obstetrics & Gynaecology (Beta) and safer logbook exports
+- **Logbook exports leave out UHIDs by default.** Tick **Include UHIDs in this export** if you need them; it unticks itself after each export. MTP and family-planning entries (sterilisation, IUCD, D&C, suction evacuation, DMPA and similar, also when only the indication or notes mention them) never show UHID, indication or notes in the Excel or PDF, because the MTP Act s.5A protects these women's identity.
+- **Batch hub:** the "share my procedure counts" text now says plainly that batch members and the admin can read your counts by procedure name. The median and highest count are shown only when at least 3 residents share.
+- **WhatsApp care messages** for the Beta departments use the patient's first name only, with a **Remove name** button.
+- **The More profile card** shows your active department (for example "MS Obstetrics & Gynaecology").
+- **Obstetrics & Gynaecology, behind More → Settings → Beta departments:**
+  - **ANC:** register a pregnancy from LMP or a dating-scan EDD, see GA and which visits are done, due or overdue (India 4-visit or WHO 8-contact schedule), record each visit with the checks due at that GA and danger signs. BP ≥140/90 and Hb below 11 are flagged.
+  - **Labour Care Guide (WHO 2020):** timed observations in the WHO layout with alert cells, the cervix alert by hours at the same dilatation, the second-stage alert and a cervix-vs-time plot.
+  - **Labour room log:** each delivery (mode, outcome, birth weight, APGAR, AMTSL, perineal tear, blood loss, Robson group) writes one logbook entry with your role; once your supervisor signs it, those fields are locked.
+  - **PPH tracker:** time since birth, cumulative blood loss with severity, vitals with shock index, and the E-MOTIVE bundle steps with the time each was done (tranexamic acid flagged after 3 hours).
+  - **Calculators and formulary:** EDD with a date picker, CRL, shock index, Ganzoni, methotrexate, Robson and more. Modified Bishop stays hidden until Sriram confirms its cut-offs.
+  - Prints are de-identified unless you ask for identifiers for that one print.
+
 ## 2026-12-23 — Study mentor
 - **Study → Study mentor** looks at your own answers and tells you what to do today: redo mistakes, your weakest topic, a new topic, flashcards that are due and one theory answer. Tap **Start** on each; it ticks itself off.
 - New users begin with a 15-question baseline test across topics.
