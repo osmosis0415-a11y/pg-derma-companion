@@ -463,11 +463,18 @@ ACT.wanoname = () => {
   t.value = t.value.replace(new RegExp('Dear\\s+' + q + '\\s*,', 'g'), 'Hello,').replace(new RegExp('(^|[^\\p{L}])' + q + '(?![\\p{L}])', 'gu'), '$1');
   toast('Name removed');
 };
+/* A saved default template must never keep the patient's name: the full name and each part of it (2+ letters) become {name}. */
+function waNameOut(text, p) {
+  const full = String((p && p.name) || '').trim(); if (!full) return text;
+  const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), parts = [full, ...full.split(/\s+/).filter(w => [...w].length >= 2)].sort((a, b) => b.length - a.length);
+  let out = text; for (const w of [...new Set(parts)]) out = out.replace(new RegExp('(^|[^\\p{L}\\p{N}])' + q(w) + '(?![\\p{L}\\p{N}])', 'giu'), '$1{name}');
+  return out.replace(/\{name\}(\s+\{name\})+/g, '{name}');
+}
 ACT.wacopy = () => { navigator.clipboard?.writeText(val('wa_txt')).then(() => toast('Copied')); };
 ACT.wasend = () => {
   let ph = val('wa_ph').replace(/\D/g, ''); if (ph.length === 11 && ph[0] === '0') ph = ph.slice(1); if (ph.length === 10) ph = '91' + ph;
   if (ph.length < 11) return toast('Enter a valid phone number');
-  if ($('#wa_savetpl').checked) { const tid = WA_TID, l = ROUTE.q.l || D.settings.lang || 'en'; let raw = val('wa_txt'); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); raw = raw.replaceAll('____', '{date}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
+  if ($('#wa_savetpl').checked) { const tid = WA_TID, l = ROUTE.q.l || D.settings.lang || 'en'; let raw = waNameOut(val('wa_txt'), P(ROUTE.id)); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); raw = raw.replaceAll('____', '{date}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
   const p = P(ROUTE.id); if (p && !p.phone) p.phone = val('wa_ph'); Store.save();
   window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(val('wa_txt')), '_blank');
 };

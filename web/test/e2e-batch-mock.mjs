@@ -47,7 +47,11 @@ chk('stats published', await ev(`__store.has('batches/'+D.batch.id+'/logstats/u1
 // second user joins and shares
 await ev(`__store.set('batches/'+D.batch.id+'/members/u2',{name:'Batchmate',year:'JR1'});__store.set('batches/'+D.batch.id+'/logstats/u2',{counts:{'Punch biopsy':{JR1:{P:6,A:0,O:0}}}});Cloud.f.setDoc(Cloud.f.doc(null,'x','y'),{})`); await sleep(300);
 await ev(`location.hash='#/batch?t=log&y=JR1&r=P'`); await sleep(500); await shot('b3-log');
-const txt = await ev(`$('#bpane').textContent`); chk('comparison avg 4 top 6', /you\s*2\s*· avg 4 · median 4 · top 6/.test(txt.replace(/\s+/g,' ')));
+const txt = await ev(`$('#bpane').textContent`); chk('2 sharing: average only, no median or top (could reveal the other count)', /you\s*2\s*· avg 4/.test(txt.replace(/\s+/g,' ')) && !(await ev(`$$('#bpane .cmprow').some(r=>/median|top \\d/.test(r.textContent))`)));
+chk('opt-in text names admin access and small-batch risk', /app admin can read/.test(txt) && /2–3 residents/.test(txt));
+await ev(`__store.set('batches/'+D.batch.id+'/members/u3',{name:'Third',year:'JR1'});__store.set('batches/'+D.batch.id+'/logstats/u3',{counts:{'Punch biopsy':{JR1:{P:1,A:0,O:0}}}});Cloud.f.setDoc(Cloud.f.doc(null,'x','y'),{})`); await sleep(300);
+await ev(`location.hash='#/batch?t=mem'`); await sleep(300); await ev(`location.hash='#/batch?t=log&y=JR1&r=P'`); await sleep(500);
+const txt3 = await ev(`$('#bpane').textContent`); chk('3 sharing: avg 3, median 2, top 6', /you\s*2\s*· avg 3 · median 2 · top 6/.test(txt3.replace(/\s+/g,' ')));
 await ev(`location.hash='#/batch?t=mem'`); await sleep(400); chk('members listed', (await ev(`$('#bpane').textContent`)).includes('Batchmate'));
 // join flow for another user with invite code
 await ev(`ACT.bleave=ACT.bleave; window.__dlgDefault=true; ACT.bleave()`); await sleep(400); chk('left batch', await ev(`D.batch===null && !__store.has('batches/${code}/members/u1')`));

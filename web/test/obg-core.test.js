@@ -142,6 +142,56 @@ ok('CRL, shock index (2 decimals), Ganzoni, methotrexate have their own result',
 ok('Robson shows the subgroup via group()', O.obgCalcRun('Robson', CALC.Robson, { fet: '1', pres: 'ceph', ga: 'term', par: '1', scar: '0', onset: 'cs' }, T).main === 'Group 4b');
 ok('modified Bishop hidden (Q15)', O.OBG_CALC_HIDDEN.includes('ModBishop'));
 
+/* ---------- fix round (Lead): limits, guards, procedure groups, patient move, print ---------- */
+const A = OBG_FLOW.anc;
+ok('GA limits come from OBG_FLOW.anc.gaLimitsWk', A.gaLimitsWk.postTerm === 42 && A.gaLimitsWk.max === 45);
+ok('active pregnancy: GA below 0 or above the max refused; post-term warns', (() => {
+  const e = o => { const db = db0(); const r = O.obgSavePreg(db, 'g1', preg(o), ctx); return r; };
+  const far = e({ dating: 'usg', usgEdd: '2028-06-01' }), past = e({ lmp: O.obgAddDays(T, -800) }), pt = e({ lmp: O.obgAddDays(T, -43 * 7) }), okk = e({ lmp: O.obgAddDays(T, -41 * 7) }), back = e({ dating: 'usg', usgEdd: '2026-01-01' });
+  return /below 0 weeks/.test(far.err) && /more than 45 weeks/.test(past.err) && /more than 45 weeks/.test(back.err) && !pt.err && /post-term/.test(pt.warn) && !okk.err && okk.warn === '';
+})());
+ok('closed pregnancy: GA limits not applied on edit', (() => { const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); db.obg.pregs[0].status = 'closed'; const r = O.obgSavePreg(db, 'g1', preg({ lmp: O.obgAddDays(T, -800) }), ctx); return !r.err; })());
+ok('cycle range from data matches OBG_CALC.EDD clamp: 20 and 60 accepted, 19 / 61 / 28.5 refused', (() => {
+  const e = c => { const db = db0(); return O.obgSavePreg(db, 'g1', preg({ cycle: c }), ctx).err || ''; };
+  const clampLo = CALC.EDD.info({ lmp: '2026-07-01', cycle: 19, today: T }).cycle, clampHi = CALC.EDD.info({ lmp: '2026-07-01', cycle: 61, today: T }).cycle;
+  return e('20') === '' && e('60') === '' && /outside 20–60/.test(e('19')) && /outside 20–60/.test(e('61')) && /whole days/.test(e('28.5')) && clampLo === A.cycleDays.min && clampHi === A.cycleDays.max;
+})());
+ok('LCG typo guards refuse impossible values', (() => {
+  const g = (k, v) => O.obgObsClean(F, { [k]: v }).err || '';
+  return /looks wrong/.test(g('fhr', '300')) && /looks wrong/.test(g('pulse', '15')) && /looks wrong/.test(g('sbp', '400')) && /looks wrong/.test(g('dbp', '10')) && /looks wrong/.test(g('temp', '98.6')) && /looks wrong/.test(g('cervix', '11')) && /looks wrong/.test(g('contractions', '12')) && /looks wrong/.test(g('contractionSec', '250')) && g('fhr', '140') === '' && g('cervix', '0') === '' && g('temp', '37.2') === '';
+})());
+ok('LCG: observation times in the future refused (5 min skew allowed); start and full dilatation too', (() => {
+  const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); const c2 = Object.assign({}, ctx, { local: '2026-12-26T10:00' });
+  const st = O.obgSaveLcg(db, 'l1', { pregId: 'g1', activeAt: '2026-12-26T10:30', parity: 'nullip' }, c2).err; O.obgSaveLcg(db, 'l1', { pregId: 'g1', activeAt: '2026-12-26T04:00', parity: 'nullip' }, c2);
+  const fu = O.obgSaveLcg(db, 'l1', { pregId: 'g1', activeAt: '2026-12-26T04:00', parity: 'nullip', fullAt: '2026-12-26T11:00' }, c2).err;
+  const a = O.obgSaveObs(db, 'l1', 'r1', '2026-12-26T10:06', { fhr: '140' }, '', F, c2).err, b = O.obgSaveObs(db, 'l1', 'r2', '2026-12-26T10:05', { fhr: '140' }, '', F, c2).err;
+  return /future/.test(st) && /future/.test(fu) && /future/.test(a) && !b;
+})());
+ok('after full dilatation the first-stage cervix alert is hidden', (() => {
+  const obs = [ob('a', '01:00', 5), ob('b', '07:00', 5)], open = O.obgCervixAlerts(F, obs, '2026-12-26T08:00'), full = O.obgCervixAlerts(F, obs, '2026-12-26T08:00', '2026-12-26T06:30');
+  return open.current.alert && !!open.rows.b && full.current === null && !full.rows.b;
+})());
+ok('second stage starts automatically at the pack full-dilatation value', (() => { const s2 = O.obgSecondStage(F, { parity: 'nullip' }, [ob('a', '01:00', 8), ob('b', '04:00', F.fullDilatationCm)], '2026-12-26T07:00'); return s2 && s2.start === '2026-12-26T04:00' && s2.alert; })());
+ok('PPH: 0 mL, blank, negative, absurd and future entries refused', /more than 0/.test(O.obgLossErr('0', '2026-12-26T09:00', '2026-12-26T10:00')) && /mL/.test(O.obgLossErr('', '2026-12-26T09:00')) && /more than 0/.test(O.obgLossErr('-5', '2026-12-26T09:00')) && /30000/.test(O.obgLossErr('40000', '2026-12-26T09:00')) && /future/.test(O.obgLossErr('100', '2026-12-26T11:00', '2026-12-26T10:00')) && O.obgLossErr('100', '2026-12-26T09:00', '2026-12-26T10:00') === '');
+ok('TXA window hint now from data (withinMin on the txa step)', /min left of the 180 min window/.test(O.obgStepHint(OBG_FLOW.pph.steps.find(x => x.id === 'txa'), { birthAt: '2026-12-26T01:00', steps: {} }, '2026-12-26T02:00')));
+ok('ANC alerts from the pack: SBP, DBP and Hb flags; 139/89 + Hb 11 none', O.obgAncAlerts(A, { sbp: 150, dbp: 100, hb: 10.2 }).length === 3 && O.obgAncAlerts(A, { sbp: 139, dbp: 89, hb: 11 }).length === 0);
+ok('delivery procedures limited to the obstetric groups', (() => { const L = O.obgDelProcs(OBG_NMC.procedures); return L.length > 3 && L.every(p => ['Obstetric', 'Operative obstetrics'].includes(p[1])) && !L.some(p => /steril|MTP|hysterectomy \(|D&C/i.test(p[0]) && p[1] !== 'Operative obstetrics'); })());
+ok('delivery with a non-obstetric procedure refused (when the pack list is given); a saved one stays allowed', (() => {
+  const c2 = Object.assign({}, ctx, { procedures: OBG_NMC.procedures }), db = db0(), MTP = OBG_NMC.procedures.find(p => p[1] === 'Family planning')[0];
+  const bad = O.obgSaveDel(db, 'd1', del({ proc: MTP }), c2).err, db2 = db0(); O.obgSaveDel(db2, 'd1', del({ proc: MTP }), ctx); const kept = O.obgSaveDel(db2, 'd1', del({ proc: MTP, bw: '3000' }), c2).err;
+  return /obstetric procedure/.test(bad) && !kept;
+})());
+ok('moving a pregnancy to another patient moves its delivery and relinks the unsigned logbook entry', (() => {
+  const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); O.obgSaveDel(db, 'd1', del({ pregId: 'g1' }), ctx); db.obg.pphs.push({ id: 'h1', pid: 'p1', delId: 'd1', birthAt: '', losses: [], vitals: [], steps: {} });
+  const r = O.obgSavePreg(db, 'g1', preg({ pid: 'p2' }), ctx); const d = db.obg.dels[0], e = O.obgLogOf(db, 'd1');
+  return !r.err && d.pid === 'p2' && e.pid === 'p2' && db.obg.pphs[0].pid === 'p2';
+})());
+ok('patient change refused when a delivery of the pregnancy is signed', (() => {
+  const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); O.obgSaveDel(db, 'd1', del({ pregId: 'g1' }), ctx); sign(O.obgLogOf(db, 'd1'));
+  const r = O.obgSavePreg(db, 'g1', preg({ pid: 'p2' }), ctx); return /signed/.test(r.err) && db.obg.dels[0].pid === 'p1' && O.obgLogOf(db, 'd1').pid === 'p1';
+})());
+ok('de-identified delivery print: date only, no time; identified print keeps the time', (() => { const db = mkDel(), d = db.obg.dels[0], a = JSON.stringify(O.obgDelDoc(d, db.patients[0], { cls, flow: OBG_FLOW.delivery })), b = JSON.stringify(O.obgDelDoc(d, db.patients[0], { ident: true, cls, flow: OBG_FLOW.delivery })); return !/03:10/.test(a) && /Date of birth","2026-12-20/.test(a) && /2026-12-20 03:10/.test(b); })());
+
 /* ---------- sync ---------- */
 const src = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
 const sy = src('sync.js'), block = sy.slice(sy.indexOf('const SYNC_COLLS'), sy.indexOf('const syncPayload'));

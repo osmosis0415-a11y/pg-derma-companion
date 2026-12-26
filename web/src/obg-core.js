@@ -124,7 +124,8 @@ function obgPregClean(d) {
   return o;
 }
 /* Validates and fills o.edd. flow = OBG_FLOW.anc (for the schedule list). */
-function obgPregErr(o, todayISO, calc, ancFlow) {
+/* active === false (a closed pregnancy) skips the gestational-age limits. Sets o.edd and o.warn ('' or a post-term warning). */
+function obgPregErr(o, todayISO, calc, ancFlow, active) {
   if (!o.pid) return 'Choose the patient';
   for (const [k, l] of [['g', 'Gravida'], ['p', 'Para'], ['l', 'Living'], ['a', 'Abortions']]) if (o[k] !== null && !(Number.isInteger(o[k]) && o[k] >= 0 && o[k] <= 30)) return l + ': enter a whole number from 0 to 30';
   if (o.g !== null && o.g < 1) return 'Gravida counts this pregnancy, so it is at least 1';
@@ -132,25 +133,36 @@ function obgPregErr(o, todayISO, calc, ancFlow) {
   if (o.dating === 'lmp') {
     if (!medDateOk(o.lmp)) return 'Enter the LMP date';
     if (o.lmp > todayISO) return 'The LMP cannot be in the future';
-    if (o.cycle !== null && !(Number.isInteger(o.cycle) && o.cycle >= 15 && o.cycle <= 90)) return 'Cycle length: enter days (e.g. 28), or leave blank';
+    const cy = (ancFlow && ancFlow.cycleDays) || {};
+    if (o.cycle !== null && !Number.isInteger(o.cycle)) return 'Cycle length: enter whole days (e.g. 28), or leave blank';
+    if (o.cycle !== null && ((cy.min != null && o.cycle < cy.min) || (cy.max != null && o.cycle > cy.max))) return 'Cycle length ' + o.cycle + ' days is outside ' + cy.min + '–' + cy.max + ' days: LMP dating is not reliable, date by the scan instead';
     const r = obgEddFromLmp(calc, o.lmp, o.cycle, todayISO); if (r.err) return r.err; o.edd = r.edd;
   } else {
     if (!medDateOk(o.usgEdd)) return 'Enter the EDD from the dating scan';
     o.edd = o.usgEdd;
   }
+  o.warn = '';
+  const lim = (ancFlow && ancFlow.gaLimitsWk) || {}, ga = active === false ? null : obgGaDays(o, todayISO, calc);
+  if (ga != null && ga < 0) return 'These dates give a gestational age below 0 weeks today: check the ' + (o.dating === 'lmp' ? 'LMP' : 'EDD');
+  if (ga != null && lim.max != null && ga > lim.max * 7) return 'These dates give ' + obgWd(ga) + ' today, more than ' + lim.max + ' weeks: check the ' + (o.dating === 'lmp' ? 'LMP' : 'EDD') + ', or close the pregnancy if she has delivered';
+  if (ga != null && lim.postTerm != null && ga >= lim.postTerm * 7) o.warn = 'GA today ' + obgWd(ga) + ': ' + lim.postTerm + ' weeks or more (post-term)';
   const sch = ancFlow && obgPlain(ancFlow.schedules) ? ancFlow.schedules : {};
   if (!o.schedule || !Object.prototype.hasOwnProperty.call(sch, o.schedule)) o.schedule = ancFlow && ancFlow.defaultSchedule && sch[ancFlow.defaultSchedule] ? ancFlow.defaultSchedule : (Object.keys(sch)[0] || '');
   return '';
 }
 function obgSavePreg(db, id, data, ctx) {
   if (typeof id !== 'string' || !id) return { err: 'Could not save: reopen the form' };
-  const m0 = obgData(db, false), ex = obgFind(m0, 'pregs', id), o = obgPregClean(data), err = obgPregErr(o, ctx.today, ctx.calc, ctx.anc);
+  const m0 = obgData(db, false), ex = obgFind(m0, 'pregs', id), o = obgPregClean(data), err = obgPregErr(o, ctx.today, ctx.calc, ctx.anc, !ex || ex.status === 'active');
   if (err) return { err };
+  const warn = o.warn; delete o.warn;
+  if (ex && ex.pid !== o.pid && m0.dels.some(d => d.pregId === id && obgLocked(db, d.id))) return { err: 'A delivery of this pregnancy has a signed logbook entry, so the patient cannot be changed' };
   if (!(ex && ex.pid === o.pid) && !(Array.isArray(db.patients) && db.patients.some(p => p && p.id === o.pid))) return { err: 'This patient is no longer in the app' };
   const m = obgData(db, true); let r = obgFind(m, 'pregs', id);
   if (r) Object.assign(r, o, { updatedAt: ctx.now }); else { r = Object.assign({ id, status: 'active' }, o, { at: ctx.now, updatedAt: ctx.now }); m.pregs.push(r); }
-  for (const k of ['ancs', 'lcg', 'dels', 'pphs']) for (const x of m[k]) if (x.pregId === id) x.pid = o.pid;
-  return { preg: r };
+  for (const k of ['ancs', 'lcg', 'pphs']) for (const x of m[k]) if (x.pregId === id) x.pid = o.pid;
+  /* deliveries move with the pregnancy, and so does their (unsigned) logbook entry */
+  for (const d of m.dels) if (d.pregId === id && d.pid !== o.pid) { d.pid = o.pid; d.updatedAt = ctx.now; obgChildPid(m, d); obgLinkLog(db, d, ctx); }
+  return { preg: r, warn };
 }
 
 /* ---------- ANC schedule ---------- */
@@ -228,10 +240,11 @@ const obgCervixId = lcgFlow => { const f = ((lcgFlow && lcgFlow.fields) || []).f
 const obgSortObs = obs => (obs || []).filter(o => obgDtOk(o.t)).slice().sort((a, b) => a.t.localeCompare(b.t));
 /* Cervix alert (WHO LCG): the same dilatation for at least cervixAlertHours[cm] hours.
    Returns {rows: {rowId: text}, current: {cm, hours, limit, alert}|null}. `now` = 'YYYY-MM-DDTHH:MM' for the open labour. */
-function obgCervixAlerts(lcgFlow, obs, now) {
+/* fullAt (optional): the second stage has started — rows from then on and the current first-stage alert are not shown. */
+function obgCervixAlerts(lcgFlow, obs, now, fullAt) {
   const id = obgCervixId(lcgFlow), H = (lcgFlow && lcgFlow.cervixAlertHours) || {}, out = { rows: {}, current: null };
   if (!id) return out;
-  const L = obgSortObs(obs).filter(o => o.vals && o.vals[id] !== undefined && String(o.vals[id]).trim() !== '' && Number.isFinite(Number(o.vals[id])));
+  const L = obgSortObs(obs).filter(o => !(fullAt && o.t >= fullAt)).filter(o => o.vals && o.vals[id] !== undefined && String(o.vals[id]).trim() !== '' && Number.isFinite(Number(o.vals[id])));
   let since = null, cm = null;
   for (const o of L) {
     const c = Number(o.vals[id]);
@@ -239,7 +252,7 @@ function obgCervixAlerts(lcgFlow, obs, now) {
     const lim = Number(H[String(c)]), h = obgHours(since, o.t);
     if (Number.isFinite(lim) && h != null && h >= lim) out.rows[o.id] = 'Cervix ' + c + ' cm for ' + obgHm(h) + ' (alert at ' + lim + ' h)';
   }
-  if (cm !== null) { const lim = Number(H[String(cm)]), h = now ? obgHours(since, now) : null; out.current = { cm, since, hours: h, limit: Number.isFinite(lim) ? lim : null, alert: Number.isFinite(lim) && h != null && h >= lim }; }
+  if (cm !== null && !fullAt) { const lim = Number(H[String(cm)]), h = now ? obgHours(since, now) : null; out.current = { cm, since, hours: h, limit: Number.isFinite(lim) ? lim : null, alert: Number.isFinite(lim) && h != null && h >= lim }; }
   return out;
 }
 /* Second stage: from labour.fullAt (or the first row with the pack's fully dilated value) to `now` (or the last row).
@@ -259,29 +272,39 @@ function obgPlotPoints(lcgFlow, labour, obs) {
   if (!id) return [];
   return obgSortObs(obs).filter(o => o.vals && String(o.vals[id] ?? '').trim() !== '' && Number.isFinite(Number(o.vals[id]))).map(o => ({ x: t0 ? obgHours(t0, o.t) : 0, y: Number(o.vals[id]), alert: !!al[o.id], t: o.t }));
 }
-function obgLcgErr(o, todayISO) {
+function obgLcgErr(o, todayISO, nowLocal) {
   if (!obgDtOk(o.activeAt)) return 'Enter the date and time the active phase started';
-  if (o.activeAt.slice(0, 10) > todayISO) return 'The start cannot be in the future';
+  if (o.activeAt.slice(0, 10) > todayISO || obgFuture(o.activeAt, nowLocal)) return 'The start cannot be in the future';
+  if (o.fullAt && obgFuture(o.fullAt, nowLocal)) return 'Full dilatation cannot be in the future';
   if (!OBG_PARITY.includes(o.parity)) return 'Choose nulliparous or multiparous';
   if (o.fullAt && !obgDtOk(o.fullAt)) return 'Enter a valid time for full dilatation';
   if (o.fullAt && o.fullAt < o.activeAt) return 'Full dilatation cannot be before the active phase started';
   return '';
 }
 /* One observation row: values only for fields in the pack; numbers parsed, selects checked against their options. */
+/* Typo guards for Labour Care Guide numbers (not clinical limits): a value outside is refused as probably mistyped. */
+const OBG_LCG_TYPO = { fhr: [50, 240], pulse: [30, 220], sbp: [50, 260], dbp: [20, 160], temp: [30, 43], cervix: [0, 10], contractions: [0, 10], contractionSec: [0, 200] };
+/* Allowed clock difference between phones / the bedside clock when refusing times in the future. */
+const OBG_SKEW_MIN = 5;
+const obgFuture = (t, nowLocal) => !!nowLocal && obgDtOk(t) && obgDtOk(nowLocal) && obgHours(nowLocal, t) * 60 > OBG_SKEW_MIN;
 function obgObsClean(lcgFlow, raw) {
   const vals = {}, F = (lcgFlow && lcgFlow.fields) || [];
   for (const f of F) {
     const s = obgStr(raw && raw[f.id]).trim(); if (!s) continue;
-    if (f.type === 'num') { const n = Number(s); if (!Number.isFinite(n)) return { err: f.label + ': enter a number' }; vals[f.id] = n; }
+    if (f.type === 'num') {
+      const n = Number(s), L = OBG_LCG_TYPO[f.id]; if (!Number.isFinite(n)) return { err: f.label + ': enter a number' };
+      if (L && (n < L[0] || n > L[1])) return { err: f.label + ' ' + n + (f.unit ? ' ' + f.unit : '') + ' looks wrong (allowed ' + L[0] + '–' + L[1] + ')' };
+      vals[f.id] = n;
+    }
     else if (f.type === 'select') { if (!(f.options || []).some(o => String(o[0]) === s)) return { err: f.label + ': choose from the list' }; vals[f.id] = s; }
     else vals[f.id] = s.slice(0, 500);
   }
   return { vals };
 }
-function obgObsErr(labour, t, vals, plan, todayISO) {
+function obgObsErr(labour, t, vals, plan, todayISO, nowLocal) {
   if (!labour) return 'Labour not found';
   if (!obgDtOk(t)) return 'Enter the time of the observation';
-  if (t.slice(0, 10) > todayISO) return 'The time cannot be in the future';
+  if (t.slice(0, 10) > todayISO || obgFuture(t, nowLocal)) return 'The time cannot be in the future';
   if (labour.activeAt && t < labour.activeAt) return 'The observation is before the active phase started';
   if (!Object.keys(vals).length && !obgStr(plan).trim()) return 'Enter at least one observation or the plan';
   return '';
@@ -292,7 +315,7 @@ function obgSaveLcg(db, id, data, ctx) {
   const m = obgData(db, true), preg = obgFind(m, 'pregs', obgStr(data && data.pregId)), ex = obgFind(m, 'lcg', id);
   if (!preg) return { err: 'Choose the pregnancy' };
   const o = { pregId: preg.id, activeAt: obgStr(data.activeAt).trim(), parity: obgStr(data.parity), fullAt: obgStr(data.fullAt).trim(), notes: obgStr(data.notes).trim() };
-  const err = obgLcgErr(o, ctx.today); if (err) return { err };
+  const err = obgLcgErr(o, ctx.today, ctx.local); if (err) return { err };
   if (ex) { if (ex.obs.some(r => r.t && r.t < o.activeAt)) return { err: 'An observation is before this start time' }; Object.assign(ex, o, { pid: preg.pid, updatedAt: ctx.now }); return { lcg: ex }; }
   const r = Object.assign({ id, pid: preg.pid }, o, { obs: [], at: ctx.now, updatedAt: ctx.now }); m.lcg.push(r); return { lcg: r };
 }
@@ -300,7 +323,7 @@ function obgSaveLcg(db, id, data, ctx) {
 function obgSaveObs(db, lcgId, rowId, t, raw, plan, lcgFlow, ctx) {
   const m = obgData(db, true), L = obgFind(m, 'lcg', lcgId); if (!L) return { err: 'Labour not found' };
   const c = obgObsClean(lcgFlow, raw); if (c.err) return { err: c.err };
-  const err = obgObsErr(L, t, c.vals, plan, ctx.today); if (err) return { err };
+  const err = obgObsErr(L, t, c.vals, plan, ctx.today, ctx.local); if (err) return { err };
   let row = L.obs.find(r => r.id === rowId);
   if (row) Object.assign(row, { t, vals: c.vals, plan: obgStr(plan).trim(), updatedAt: ctx.now }); else { row = { id: rowId, t, vals: c.vals, plan: obgStr(plan).trim(), updatedAt: ctx.now }; L.obs.push(row); }
   L.updatedAt = ctx.now;
@@ -321,6 +344,10 @@ const obgOpt = (list, v) => (Array.isArray(list) ? list : []).find(o => Array.is
 const obgOptLabel = (list, v) => { const o = obgOpt(list, v); return o ? (Array.isArray(o) ? String(o[1]) : String(o)) : ''; };
 /* Logbook procedure for a mode: the pack procedure whose name starts with the mapped text, or ''. */
 const obgModeProc = (mode, procedures) => { const p = OBG_MODE_PROC[mode]; return p ? ((procedures || []).find(x => String(x[0]).startsWith(p)) || [''])[0] : ''; };
+/* Procedures a delivery can be logged as: the pack's obstetric groups only (operations and family planning are logged
+   elsewhere). A procedure already saved on the delivery stays allowed. */
+const OBG_DEL_GROUPS = ['Obstetric', 'Operative obstetrics'];
+const obgDelProcs = procedures => (procedures || []).filter(p => OBG_DEL_GROUPS.includes(p[1]));
 /* Default role from the pack's expected role for the procedure (P/A/O), or ''. */
 const obgRoleFor = (proc, meta) => { const r = meta && obgPlain(meta[proc]) ? meta[proc].role : ''; return OBG_ROLE_OF[r] || ''; };
 /* Robson group text from the pack's calculator: '2a', '5', '' (incomplete). */
@@ -410,6 +437,7 @@ function obgSaveDel(db, id, data, ctx) {
   if (typeof id !== 'string' || !id) return { err: 'Could not save: reopen the form' };
   const m0 = obgData(db, false), ex = obgFind(m0, 'dels', id), o = obgDelClean(data), err = obgDelErr(o, ctx);
   if (err) return { err };
+  if (ctx.procedures && o.proc !== (ex && ex.proc) && !obgDelProcs(ctx.procedures).some(p => p[0] === o.proc)) return { err: 'Choose an obstetric procedure for the logbook entry' };
   if (ex && obgLocked(db, id) && OBG_FROZEN.some(k => ex[k] !== o[k])) return { err: 'The logbook entry is signed: patient, procedure, role, date, supervisor and mode are locked' };
   if (o.pid && !(ex && ex.pid === o.pid) && !(Array.isArray(db.patients) && db.patients.some(p => p && p.id === o.pid))) return { err: 'This patient is no longer in the app' };
   if (o.pregId) { const pr = obgFind(m0, 'pregs', o.pregId); if (!pr || pr.pid !== o.pid) o.pregId = ''; }
@@ -440,6 +468,16 @@ function obgDropPatient(db, pid) {
 
 /* ---------- PPH tracker ---------- */
 const obgPphLoss = p => ((p && p.losses) || []).reduce((t, x) => t + (typeof x.ml === 'number' && Number.isFinite(x.ml) ? x.ml : 0), 0);
+/* One blood-loss entry: a positive number of mL (30,000 is a typo guard), a valid time, not in the future. */
+function obgLossErr(raw, t, nowLocal) {
+  const s = String(raw == null ? '' : raw).trim(), n = Number(s);
+  if (!s || !Number.isFinite(n)) return 'Enter the blood loss in mL';
+  if (n <= 0) return 'Blood loss must be more than 0 mL';
+  if (n > 30000) return 'Blood loss looks wrong: enter mL up to 30000';
+  if (!obgDtOk(t)) return 'Enter the time';
+  if (obgFuture(t, nowLocal)) return 'The time cannot be in the future';
+  return '';
+}
 /* Minutes since birth, or null. */
 const obgPphMinutes = (p, now) => { const h = p ? obgHours(p.birthAt, now) : null; return h == null ? null : Math.round(h * 60); };
 /* Severity by blood loss, from the pack: the PPH calculator's band (OBG_CALC.PPH) and the matching PPH-severity
@@ -495,7 +533,7 @@ const obgHeadPt = (p, ident, ref) => { const h = []; p = p || {}; if (ident) { i
 /* Delivery summary. De-identified unless opts.ident. opts: {ident, cls, flow (OBG_FLOW.delivery), preg}. Recorded values only. */
 function obgDelDoc(d, p, opts) {
   const o = opts || {}, F = o.flow || {}, cls = o.cls, nr = x => (x === null || x === undefined || x === '' ? 'not recorded' : String(x)), bw = obgBwInfo(F, d.bw);
-  const head = obgHeadPt(p, o.ident, obgRef('DEL', d)).concat([['Date and time of birth', [d.date, d.time].filter(Boolean).join(' ') || 'not recorded'],
+  const head = obgHeadPt(p, o.ident, obgRef('DEL', d)).concat([o.ident ? ['Date and time of birth', [d.date, d.time].filter(Boolean).join(' ') || 'not recorded'] : ['Date of birth', d.date || 'not recorded'],
     ['Mode', obgModeLabel(cls, d.mode) || 'not recorded'], ['Robson group', d.robson || 'not recorded']]);
   if (o.preg) head.push(['Gravida / para', ['G' + nr(o.preg.g), 'P' + nr(o.preg.p), 'L' + nr(o.preg.l), 'A' + nr(o.preg.a)].join(' ')]);
   const tear = obgClsItem(cls, 'tear', d.tear);
@@ -578,4 +616,4 @@ function obgAfterMerge(out, sides, livePids, ctx) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { OBG_LISTS, OBG_EMPTY, OBG_ROLES, OBG_FROZEN, OBG_MODE_PROC, OBG_CALC_HIDDEN, obgData, obgFind, obgOfPreg, obgDtOk, obgHours, obgWd, obgHm, obgDays, obgAddDays, obgEddFromLmp, obgTermDays, obgGaDays, obgPregClean, obgPregErr, obgSavePreg, obgSchedule, obgContacts, obgContactFor, obgChecksDue, obgRuleHit, obgAncAlerts, obgAncClean, obgAncErr, obgSaveAnc, obgField, obgFieldAlert, obgRowAlerts, obgCervixId, obgSortObs, obgCervixAlerts, obgSecondStage, obgPlotPoints, obgLcgErr, obgObsClean, obgObsErr, obgSaveLcg, obgSaveObs, obgDeletePreg, obgClsItem, obgOptLabel, obgModeProc, obgRoleFor, obgRobson, obgBwInfo, obgDelClean, obgDelErr, obgLogId, obgLogOf, obgDelOfLog, obgLocked, obgLogNotes, obgLinkLog, obgPullLog, obgLogEditErr, obgSaveDel, obgDeleteDel, obgDropPatient, obgPphLoss, obgPphMinutes, obgPphSeverity, obgShock, obgVitalsAbn, obgPphTrigger, obgSi2, obgPphTick, obgStepAfter, obgStepHint, obgRef, obgDelDoc, obgPphDoc, obgCalcRun, obgAfterMerge, obgRecOk, obgStamp };
+if (typeof module !== 'undefined') module.exports = { OBG_LISTS, OBG_EMPTY, OBG_ROLES, OBG_FROZEN, OBG_MODE_PROC, OBG_CALC_HIDDEN, obgData, obgFind, obgOfPreg, obgDtOk, obgHours, obgWd, obgHm, obgDays, obgAddDays, obgEddFromLmp, obgTermDays, obgGaDays, obgPregClean, obgPregErr, obgSavePreg, obgSchedule, obgContacts, obgContactFor, obgChecksDue, obgRuleHit, obgAncAlerts, obgAncClean, obgAncErr, obgSaveAnc, obgField, obgFieldAlert, obgRowAlerts, obgCervixId, obgSortObs, obgCervixAlerts, obgSecondStage, obgPlotPoints, obgLcgErr, obgObsClean, obgObsErr, obgSaveLcg, obgSaveObs, obgDeletePreg, obgClsItem, obgOptLabel, obgModeProc, obgDelProcs, OBG_DEL_GROUPS, OBG_LCG_TYPO, obgRoleFor, obgRobson, obgBwInfo, obgDelClean, obgDelErr, obgLogId, obgLogOf, obgDelOfLog, obgLocked, obgLogNotes, obgLinkLog, obgPullLog, obgLogEditErr, obgSaveDel, obgDeleteDel, obgDropPatient, obgPphLoss, obgLossErr, obgPphMinutes, obgPphSeverity, obgShock, obgVitalsAbn, obgPphTrigger, obgSi2, obgPphTick, obgStepAfter, obgStepHint, obgRef, obgDelDoc, obgPphDoc, obgCalcRun, obgAfterMerge, obgRecOk, obgStamp };

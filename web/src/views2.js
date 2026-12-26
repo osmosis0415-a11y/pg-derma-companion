@@ -313,11 +313,15 @@ function logSummary() {
   return rows;
 }
 ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows(logIncUhid())], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx');
+/* The printed logbook (may carry UHIDs) never lingers in the DOM: cleared shortly after the print dialog closes. */
+let logPrintNo = 0;
 ACT.logpdf = () => {
   const s = D.settings, inc = logIncUhid();
   const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th>${inc ? '<th>UHID</th>' : ''}<th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => { const c = logExportCells(l, logUhidOf, inc); return `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td>${inc ? `<td>${esc(c.uhid)}</td>` : ''}<td>${esc(c.indication)}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`; }).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>${pk ? 'Head of Department' : 'HOD, DVL'}</span></div>` : ''; };
   const pk = logPack();
-  $('#print').innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+  const pr = $('#print'), no = ++logPrintNo; pr.dataset.src = 'logbook';
+  pr.innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+  addEventListener('afterprint', () => setTimeout(() => { const p = $('#print'); if (no === logPrintNo && p && p.dataset.src === 'logbook') { p.innerHTML = ''; delete p.dataset.src; } }, 1500), { once: true });
   window.print();
 };
 

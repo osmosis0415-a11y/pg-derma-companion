@@ -13,7 +13,7 @@ const obgFlow = () => (typeof OBG_FLOW !== 'undefined' && OBG_FLOW ? OBG_FLOW : 
 const obgNow = () => new Date().toISOString();
 const obgLocalNow = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
 /* Also used by sync (obgAfterMerge), so it names the OBG pack and not the active department. */
-const obgCtx = () => ({ now: obgNow(), today: today(), cls: obgCls(), calc: obgCalcs(), flow: obgFlow().delivery || {}, anc: obgFlow().anc || {}, cat: proc => (obgPack().procedures.find(p => p[0] === proc) || [, 'Other'])[1], year: residencyYear });
+const obgCtx = () => ({ now: obgNow(), today: today(), local: obgLocalNow(), procedures: obgPack().procedures, cls: obgCls(), calc: obgCalcs(), flow: obgFlow().delivery || {}, anc: obgFlow().anc || {}, cat: proc => (obgPack().procedures.find(p => p[0] === proc) || [, 'Other'])[1], year: residencyYear });
 const OBG_SECS = [['home', 'Home'], ['anc', 'ANC'], ['lcg', 'Labour'], ['del', 'Deliveries'], ['pph', 'PPH'], ['calc', 'Calculators'], ['form', 'Formulary']];
 const OBG_STEP_GROUPS = [['detect', 'Detect'], ['first', 'First response'], ['bundle', 'Treatment bundle'], ['escalate', 'If bleeding continues'], ['refractory', 'Refractory bleeding']];
 const OBG_LCG_SECS = [['support', 'Supportive care'], ['baby', 'Care of the baby'], ['woman', 'Care of the woman'], ['labour', 'Labour progress'], ['meds', 'Medication']];
@@ -93,9 +93,9 @@ function obgPregForm() {
     <label>Patient<select id="op_pid">${optList([['', 'Choose…'], ...D.patients.slice().reverse().map(p => [p.id, ptLabel(p)])], o.pid)}</select></label>
     ${D.patients.length ? '' : '<p class="small warn">Add the patient first (Patients → Add), then register the pregnancy.</p>'}
     <fieldset><legend>Dating</legend>${chips('op_dating', [['lmp', 'By LMP'], ['usg', 'By dating scan (EDD)']], o.dating)}
-    <div id="op_lmpw"><div class="grid2"><label>LMP<input id="op_lmp" type="date" max="${today()}" value="${esc(o.lmp || '')}"></label><label>Cycle (days, optional)<input id="op_cycle" type="number" inputmode="numeric" min="15" max="90" value="${esc(o.cycle ?? '')}"></label></div></div>
+    <div id="op_lmpw"><div class="grid2"><label>LMP<input id="op_lmp" type="date" max="${today()}" value="${esc(o.lmp || '')}"></label><label>Cycle (days, optional)<input id="op_cycle" type="number" inputmode="numeric"${(A.cycleDays || {}).min != null ? ` min="${esc(A.cycleDays.min)}"` : ''}${(A.cycleDays || {}).max != null ? ` max="${esc(A.cycleDays.max)}"` : ''} value="${esc(o.cycle ?? '')}"></label></div></div>
     <div id="op_usgw"><label>EDD from the dating scan<input id="op_usg" type="date" value="${esc(o.usgEdd || '')}"></label></div>
-    <p class="small" id="op_edd" role="status"></p></fieldset>
+    <p class="small" id="op_edd" role="status"></p><p class="small err" id="op_err" role="status"></p></fieldset>
     <div class="grid4"><label>Gravida<input id="op_g" type="number" inputmode="numeric" min="1" value="${esc(o.g ?? '')}"></label><label>Para<input id="op_p" type="number" inputmode="numeric" min="0" value="${esc(o.p ?? '')}"></label><label>Living<input id="op_l" type="number" inputmode="numeric" min="0" value="${esc(o.l ?? '')}"></label><label>Abortions<input id="op_a" type="number" inputmode="numeric" min="0" value="${esc(o.a ?? '')}"></label></div>
     <fieldset><legend>Risk factors</legend><label>From the OBG diagnosis list<select id="op_dxs"><option value="">Choose…</option>${obgDxOpts()}</select></label><div class="btnrow"><button type="button" class="btn sm ghost" data-act="obgriskadd">+ Add risk factor</button></div><div id="op_risks">${obgRiskChips()}</div></fieldset>
     <label>ANC schedule<select id="op_sch">${optList(sch.map(([k, v]) => [k, v.name]), o.schedule)}</select></label><p class="tiny muted" id="op_schsrc"></p>
@@ -104,8 +104,9 @@ function obgPregForm() {
     ${ex ? `<div class="btnrow"><button class="btn sm ghost" data-act="obgpstatus" data-id="${esc(ex.id)}">${ex.status === 'active' ? 'Close this pregnancy' : 'Reopen this pregnancy'}</button><button class="btn sm ghost danger" data-act="obgpdel" data-id="${esc(ex.id)}">Delete pregnancy</button></div>` : ''}</div>`;
   const upd = () => {
     const usg = getChips('op_dating') === 'usg'; $('#op_lmpw').hidden = usg; $('#op_usgw').hidden = !usg;
-    const t = obgPregClean(obgPregData()), err = obgPregErr(t, today(), obgCalcs(), A), ga = err ? null : obgGaDays(t, today(), obgCalcs());
-    $('#op_edd').textContent = err ? '' : 'EDD ' + fmt(t.edd) + (ga != null ? ' · GA today ' + obgWd(ga) : '');
+    const t = obgPregClean(obgPregData()), err = obgPregErr(t, today(), obgCalcs(), A, !ex || ex.status === 'active'), ga = err ? null : obgGaDays(t, today(), obgCalcs());
+    $('#op_edd').textContent = err ? '' : 'EDD ' + fmt(t.edd) + (ga != null ? ' · GA today ' + obgWd(ga) : '') + (t.warn ? ' · ' + t.warn : '');
+    $('#op_err').textContent = err && err !== 'Choose the patient' && (t.lmp || t.usgEdd) ? err : '';
     const sc = (A.schedules || {})[val('op_sch')]; $('#op_schsrc').textContent = sc ? 'Source: ' + sc.src : '';
   };
   $('#op_form').addEventListener('input', upd); $('#op_form').addEventListener('change', upd); $('#op_form').addEventListener('click', () => setTimeout(upd)); upd();
@@ -113,7 +114,7 @@ function obgPregForm() {
 const obgPregData = () => ({ pid: val('op_pid'), dating: getChips('op_dating') || 'lmp', lmp: val('op_lmp'), cycle: obgBad('op_cycle'), usgEdd: val('op_usg'), g: obgBad('op_g'), p: obgBad('op_p'), l: obgBad('op_l'), a: obgBad('op_a'), risks: obgRiskSel.slice(), schedule: val('op_sch'), notes: val('op_notes') });
 ACT.obgpsave = el => {
   const r = obgSavePreg(D, el.dataset.id, obgPregData(), obgCtx()); if (r.err) return toast(r.err, 4000);
-  Store.save(); toast('Pregnancy saved'); obgGo({ s: 'anc', g: r.preg.id });
+  Store.save(); toast(r.warn ? 'Pregnancy saved. ' + r.warn : 'Pregnancy saved', r.warn ? 4000 : 2200); obgGo({ s: 'anc', g: r.preg.id });
 };
 ACT.obgpstatus = el => { const pr = obgFind(obgData(D, true), 'pregs', el.dataset.id); if (!pr) return render(); pr.status = pr.status === 'active' ? 'closed' : 'active'; pr.updatedAt = obgNow(); Store.save(); toast(pr.status === 'active' ? 'Pregnancy reopened' : 'Pregnancy closed'); obgGo({ s: 'anc', g: pr.id }); };
 ACT.obgpdel = async el => {
@@ -201,7 +202,7 @@ ACT.obglstart = el => {
 const obgCell = (f, v) => f.type === 'select' ? obgOptLabel(f.options, v) || String(v) : String(v);
 function obgLcgView() {
   const m = obgM(), L = obgFind(m, 'lcg', ROUTE.q.l); if (!L) { $('#obgbody').innerHTML = obgGone('labour', 'lcg'); return; }
-  const F = obgFlow().lcg || {}, fields = F.fields || [], obs = obgSortObs(L.obs), now = obgLocalNow(), ca = obgCervixAlerts(F, obs, now), ss = obgSecondStage(F, L, obs, now), cid = obgCervixId(F);
+  const F = obgFlow().lcg || {}, fields = F.fields || [], obs = obgSortObs(L.obs), now = obgLocalNow(), ss = obgSecondStage(F, L, obs, now), ca = obgCervixAlerts(F, obs, now, ss ? ss.start : ''), cid = obgCervixId(F);
   const fieldIn = f => f.type === 'select' ? `<label>${esc(f.label)}<select class="olin" data-k="${esc(f.id)}"><option value="">–</option>${optList(f.options || [])}</select></label>`
     : f.type === 'num' ? `<label>${esc(f.label)}${f.unit ? ' (' + esc(f.unit) + ')' : ''}<input class="olin" data-k="${esc(f.id)}" type="number" inputmode="decimal" step="any" min="0"></label>`
       : `<label>${esc(f.label)}<input class="olin" data-k="${esc(f.id)}" maxlength="200"></label>`;
@@ -269,8 +270,9 @@ const obgFlowSel = (id, label, list, v) => `<label>${esc(label)}<select id="${id
 function obgDelForm() {
   const isNew = ROUTE.q.e === 'new', m = obgM(), ex = isNew ? null : obgFind(m, 'dels', ROUTE.q.e);
   if (!isNew && !ex) { $('#obgbody').innerHTML = obgGone('delivery', 'del'); return; }
-  const F = obgFlow().delivery || {}, C = obgCalcs(), pk = obgPack(), PL = pk.procedures, cls = obgCls(), g0 = obgFind(m, 'pregs', ROUTE.q.g);
+  const F = obgFlow().delivery || {}, C = obgCalcs(), pk = obgPack(), cls = obgCls(), g0 = obgFind(m, 'pregs', ROUTE.q.g);
   const lk = !!ex && obgLocked(D, ex.id), e = lk ? obgLogOf(D, ex.id) : null, off = lk ? ' disabled' : '';
+  const PL = obgDelProcs(pk.procedures).concat(ex && ex.proc && !obgDelProcs(pk.procedures).some(p => p[0] === ex.proc) ? [[ex.proc, 'Saved earlier']] : []);
   const o = ex || { date: today(), time: '', pid: g0 ? g0.pid : (P(ROUTE.q.p) ? ROUTE.q.p : ''), pregId: g0 ? g0.id : '', supervisor: D.settings.lastSup || '', role: '', proc: '', amtsl: {}, rob: g0 && g0.p != null ? { fet: '1', par: g0.p > 0 ? '1' : '0' } : {} };
   const amax = C.APGAR && C.APGAR.max != null ? C.APGAR.max : null, apg = amax == null ? [] : Array.from({ length: amax + 1 }, (_, i) => [String(i), String(i)]);
   const R = C.Robson, A5 = C.APGAR;
@@ -283,7 +285,7 @@ function obgDelForm() {
     ${obgClsSel('od_mode', 'mode', 'Mode of delivery', o.mode, off)}
     <label>Logbook procedure<select id="od_proc"${off}><option value="">Choose…</option>${[...new Set(PL.map(p => p[1]))].map(c => `<optgroup label="${esc(c)}">${optList(PL.filter(p => p[1] === c).map(p => p[0]), o.proc)}</optgroup>`).join('')}</select></label>
     <p class="small muted" id="od_hint"></p>
-    <fieldset id="od_rolef"${off}><legend>Your role</legend>${chips('od_role', OBG_ROLES, o.role)}</fieldset>
+    <fieldset id="od_rolef"${off}${lk ? ' aria-disabled="true"' : ''}><legend>Your role</legend>${lk ? chips('od_role', OBG_ROLES, o.role).replace(/<button type="button" class="chip/g, '<button type="button" disabled aria-disabled="true" class="chip') : chips('od_role', OBG_ROLES, o.role)}</fieldset>
     <label>Supervisor<input id="od_sup" maxlength="80" autocomplete="off" value="${esc(o.supervisor)}"${off}></label>
     <div class="grid2">${obgFlowSel('od_out', 'Outcome', F.outcome, o.outcome)}${obgFlowSel('od_sex', 'Sex', F.sex, o.sex)}</div>
     <label>Birth weight (g)<input id="od_bw" type="number" inputmode="numeric" min="0" value="${esc(o.bw ?? '')}"></label><p class="small" id="od_bwi" role="status"></p>
@@ -412,7 +414,7 @@ function obgPphView() {
     ${trig ? `<p class="warn" id="oq_trig">PPH trigger reached: ${esc(trig)}. Start the treatment bundle.</p>` : ''}
     ${abn.length ? `<p class="warn" id="oq_abn">Abnormal vital signs (latest): ${esc(abn.join('; '))}</p>` : ''}</div>
   <div class="card form" data-draft id="oq_lossf"><h3>Blood loss</h3>
-    <div class="grid2"><label>mL<input id="oq_ml" type="number" inputmode="numeric" min="0"></label><label>Time<input id="oq_lt" type="datetime-local" value="${esc(now)}"></label></div>
+    <div class="grid2"><label>mL<input id="oq_ml" type="number" inputmode="numeric" min="1"></label><label>Time<input id="oq_lt" type="datetime-local" value="${esc(now)}"></label></div>
     <label>How measured (optional)<input id="oq_how" maxlength="80" placeholder="drape, weighed pads, estimate…"></label>
     <button class="btn" data-act="obgqloss" data-id="${esc(uid())}">Add blood loss</button>
     <div class="list" id="oq_losses">${obgSortObs(x.losses).reverse().map(l => `<div class="li"><div><b>${esc(l.ml)} mL</b><small>${esc(l.t.replace('T', ' '))}${l.how ? ' · ' + esc(l.how) : ''}</small></div><button class="btn sm ghost danger" data-act="obgqrm" data-k="losses" data-id="${esc(l.id)}" aria-label="Delete this entry">Delete</button></div>`).join('')}</div></div>
@@ -437,9 +439,8 @@ function obgPphView() {
 const obgPphCur = () => obgFind(obgData(D, true), 'pphs', ROUTE.q.x);
 ACT.obgqloss = el => {
   const x = obgPphCur(); if (!x) return render();
-  const ml = obgBad('oq_ml'), n = Number(ml), t = val('oq_lt');
-  if (ml === '' || !Number.isFinite(n) || n < 0 || n > 30000) return toast('Enter the blood loss in mL (0 to 30000)');
-  if (!obgDtOk(t)) return toast('Enter the time');
+  const ml = obgBad('oq_ml'), n = Number(ml), t = val('oq_lt'), err = obgLossErr(ml, t, obgLocalNow());
+  if (err) return toast(err);
   x.losses.push({ id: el.dataset.id, t, ml: n, how: val('oq_how').slice(0, 80) }); x.updatedAt = obgNow(); Store.save(); toast('Blood loss added'); obgDirty = false; render();
 };
 ACT.obgqvit = el => {

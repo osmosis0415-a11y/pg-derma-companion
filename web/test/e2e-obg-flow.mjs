@@ -49,6 +49,15 @@ chk('360px: OBG home', await noHScroll());
 await nav('#/obg?s=anc&e=new'); chk('360px: pregnancy form', await noHScroll());
 await ev(`C('[data-act=obgpsave]')`); await sleep(100); chk('patient required', await ev(`/patient/i.test(T('#toast')) && !('obg' in D)`));
 await ev(`F('#op_pid','p1'); F('#op_lmp', addDays(today(),-200)); F('#op_g','2'); F('#op_p','1'); F('#op_l','1'); F('#op_a','0'); F('#op_dxs','0'); C('[data-act=obgriskadd]')`); await sleep(100);
+await ev(`F('#op_cycle','61')`); chk('cycle outside the calculator range refused, not clamped', await ev(`/outside 20–60/.test(T('#op_err')) && $('#op_cycle').max==='60' && $('#op_cycle').min==='20'`));
+await ev(`F('#op_cycle','')`);
+await ev(`C('[data-group=op_dating] [data-v=usg]'); F('#op_usg', addDays(today(),400))`); await sleep(100);
+chk('dating-scan EDD far in the future: refused in preview', await ev(`/below 0 weeks/.test(T('#op_err'))`));
+await ev(`C('[data-act=obgpsave]')`); await sleep(100); chk('…and on save', await ev(`/below 0 weeks/.test(T('#toast')) && !('obg' in D)`));
+await ev(`C('[data-group=op_dating] [data-v=lmp]'); F('#op_lmp', addDays(today(),-800))`); await sleep(100);
+chk('LMP 800 days ago refused (more than 45 weeks)', await ev(`/more than 45 weeks/.test(T('#op_err'))`));
+await ev(`F('#op_lmp', addDays(today(),-300))`); await sleep(100); chk('42 weeks or more: post-term warning, not refused', await ev(`/post-term/.test(T('#op_edd')) && T('#op_err')===''`));
+await ev(`F('#op_lmp', addDays(today(),-200))`); await sleep(100);
 chk('EDD and GA preview from the EDD calculator', await ev(`/EDD/.test(T('#op_edd')) && /GA today 28w 4d/.test(T('#op_edd'))`));
 chk('risk factor added, typed values kept', await ev(`$$('#op_risks .tag').length===1 && val('op_g')==='2'`));
 chk('sync would not redraw over an unsaved form', await ev(`obgHold()===true`));
@@ -61,7 +70,9 @@ chk('360px: pregnancy view', await noHScroll());
 await ev(`C('#obgbody .obgacts a.btn')`); await sleep(350);
 chk('visit form: GA and checks due at this GA (booking checks at the first visit, folic acid window passed)', await ev(`/GA at this visit 28w 4d/.test(T('#ov_ga')) && $$('.ovck').length>3 && /fetal movements/i.test(T('#ov_checks')) && /Blood group/.test(T('#ov_checks')) && !/Folic acid/.test(T('#ov_checks'))`));
 await ev(`F('#ov_sbp','150'); F('#ov_dbp','100'); F('#ov_wt','61'); F('#ov_hb','10.2'); F('#ov_ur','+'); F('#ov_fh','28'); F('#ov_fhr','144'); C('.ovck'); C('#ov_asked'); C('.ovdg')`);
-chk('no BP flag invented (no ANC threshold in the pack)', await ev(`T('#ov_alerts')===''`));
+chk('ANC flags from the pack: SBP, DBP and Hb', await ev(`$$('#ov_alerts .warn').length===3 && /Systolic/.test(T('#ov_alerts')) && /Diastolic/.test(T('#ov_alerts')) && /Hb below 11/.test(T('#ov_alerts'))`));
+await ev(`F('#ov_sbp','139'); F('#ov_dbp','89'); F('#ov_hb','11')`); chk('139/89 and Hb 11: no flag', await ev(`T('#ov_alerts')===''`));
+await ev(`F('#ov_sbp','150'); F('#ov_dbp','100'); F('#ov_hb','10.2')`);
 chk('360px: visit form', await noHScroll());
 await ev(`C('[data-act=obgvsave]')`); await sleep(400);
 chk('visit saved with GA, ticks and danger sign', await ev(`(v=>v && v.ga===200 && v.sbp===150 && v.urine==='+' && Object.keys(v.checks).length===1 && v.dangerAsked && Object.keys(v.danger).length===1)(D.obg.ancs[0])`));
@@ -71,6 +82,12 @@ chk('visit listed; 3rd contact done', await ev(`/BP 150\\/100/.test(T('#op_visit
 await nav('#/obg?s=lcg'); chk('parity prefilled from para', await ev(`getChips('ol_par')==='multip'`));
 await ev(`F('#ol_at', LT(8)); C('[data-act=obglstart]')`); await sleep(400);
 chk('labour started', await ev(`D.obg.lcg.length===1 && D.obg.lcg[0].parity==='multip' && /#\\/obg\\?s=lcg&l=/.test(location.hash)`));
+await ev(`F('#ol_t', LT(-1)); F('.olin[data-k=fhr]','140'); C('[data-act=obgosave]')`); await sleep(200);
+chk('observation an hour in the future refused', await ev(`/future/.test(T('#toast')) && D.obg.lcg[0].obs.length===0`));
+await ev(`F('#ol_t', LT(7)); F('.olin[data-k=fhr]','400'); C('[data-act=obgosave]')`); await sleep(200);
+chk('FHR 400 refused as a typo', await ev(`/looks wrong/.test(T('#toast')) && D.obg.lcg[0].obs.length===0`));
+await ev(`F('.olin[data-k=fhr]',''); F('.olin[data-k=cervix]','12'); C('[data-act=obgosave]')`); await sleep(200);
+chk('cervix 12 cm refused', await ev(`/looks wrong/.test(T('#toast')) && D.obg.lcg[0].obs.length===0`));
 await ev(`F('#ol_t', LT(7)); F('.olin[data-k=fhr]','165'); F('.olin[data-k=cervix]','5'); F('.olin[data-k=posture]','MO'); F('#ol_plan','<b>watch</b> FHR'); C('[data-act=obgosave]')`); await sleep(400);
 await ev(`F('#ol_t', LT(1)); F('.olin[data-k=fhr]','140'); F('.olin[data-k=cervix]','5'); C('[data-act=obgosave]')`); await sleep(400);
 chk('two observations saved', await ev(`D.obg.lcg[0].obs.length===2`));
@@ -80,12 +97,14 @@ chk('plot drawn with an alert point', await ev(`!!$('svg#ol_plot') && $$('#ol_pl
 chk('plan text escaped', await ev(`/<b>watch<\\/b>/.test(T('#ol_tbl')) && !$('#ol_tbl b')`));
 await ev(`F('#ol_full', LT(2.5)); C('[data-act=obglfull]')`); await sleep(400);
 chk('second stage alert (multiparous limit from data)', await ev(`/ALERT/.test(T('#ol_ss')) && /multiparous/.test(T('#ol_ss'))`));
+chk('after full dilatation the first-stage cervix alert is hidden', await ev(`!$('#ol_cx') && !$('#ol_tbl td.obgal[data-f=cervix]')`));
 chk('360px: Labour Care Guide (table scrolls inside its card)', await noHScroll());
 
 // ---- Delivery with the linked logbook entry ----
 await ev(`$$('#ol_head a').find(a=>/delivery/i.test(a.textContent)).click()`); await sleep(400);
 chk('delivery form prefilled with the patient and pregnancy', await ev(`val('od_pid')==='p1' && val('od_preg')===D.obg.pregs[0].id`));
 await ev(`F('#od_mode','svd')`);
+chk('procedure list limited to obstetric groups', await ev(`(g=>g.length && g.every(x=>['Obstetric','Operative obstetrics'].includes(x)))([...$$('#od_proc optgroup')].map(o=>o.label)) && ![...$('#od_proc').options].some(o=>/MTP|sterilisation|Hysterectomy|D&C/.test(o.value) && !/Caesarean/.test(o.value))`));
 chk('mode picks the logbook procedure and the expected role', await ev(`/^Normal vaginal delivery/.test(val('od_proc')) && getChips('od_role')==='Performed' && /Expected role/.test(T('#od_hint'))`));
 await ev(`F('#od_bw','2400')`); chk('low birth weight flagged from data', await ev(`/Low birth weight/.test(T('#od_bwi'))`));
 await ev(`$('#od_apgw').open=true; $$('.odap').forEach(s=>F('.odap[data-k='+s.dataset.k+']','2')); F('#od_apt','od_a5'); C('[data-act=obgapgar]')`);
@@ -107,6 +126,7 @@ chk('logbook edit updates the delivery', await ev(`D.obg.dels[0].role==='Assiste
 // ---- Lock freezing ----
 await ev(`Object.assign(LG(),{signedBy:'Dr K',signedAt:today()}); Store.save()`);
 await ev(`location.hash='#/obg?s=del&e='+DL`); await sleep(400);
+chk('signed: role chips disabled with aria-disabled', await ev(`$$('#od_rolef .chip').length===3 && $$('#od_rolef .chip').every(b=>b.disabled && b.getAttribute('aria-disabled')==='true')`));
 chk('signed: shared fields frozen, no delete', await ev(`!!$('#od_lock') && $('#od_proc').disabled && $('#od_mode').disabled && $('#od_date').disabled && $('#od_pid').disabled && !$('[data-act=obgddel]')`));
 await ev(`F('#od_bw','2600'); C('[data-act=obgdsave]')`); await sleep(400);
 chk('signed: other fields still save, entry untouched', await ev(`D.obg.dels[0].bw===2600 && LG().role==='Assisted' && LG().signedBy==='Dr K' && /signed logbook entry unchanged/.test(T('#toast'))`));
@@ -117,6 +137,7 @@ await ev(`location.hash='#/obg?s=pph&d='+DL`); await sleep(400);
 chk('PPH start prefilled from the delivery', await ev(`val('oq_del')===DL && /T03:10$/.test(val('oq_bt'))`));
 await ev(`F('#oq_bt', LT(1)); C('[data-act=obgqstart]')`); await sleep(400);
 chk('PPH record linked to the delivery', await ev(`D.obg.pphs.length===1 && D.obg.pphs[0].delId===DL && D.obg.pphs[0].pid==='p1' && /\\d+ min/.test(T('#oq_timer'))`));
+await ev(`F('#oq_ml','0'); C('[data-act=obgqloss]')`); await sleep(200); chk('0 mL blood loss refused', await ev(`/more than 0/.test(T('#toast')) && !D.obg.pphs[0].losses.length`));
 await ev(`F('#oq_ml','350'); F('#oq_how','drape'); C('[data-act=obgqloss]')`); await sleep(350);
 await ev(`F('#oq_ml','300'); C('[data-act=obgqloss]')`); await sleep(350);
 chk('cumulative loss, severity from the classification, trigger', await ev(`/650 mL/.test(T('#oq_loss')) && /Minor PPH/.test(T('#oq_sev')) && /trigger/i.test(T('#oq_trig'))`));
@@ -134,9 +155,9 @@ chk('PPH print de-identified', await ev(`window.__printed===1 && /PPH summary/.t
 await ev(`location.hash='#/obg?s=del&o='+DL`); await sleep(400);
 chk('summary preview de-identified, escaped', await ev(`/Delivery summary/.test(T('#ob_prev')) && !/UH-55123|Testname/.test(T('#ob_prev')) && /DEL-/.test(T('#ob_prev')) && !$('#ob_prev img')`));
 await ev(`C('[data-act=obgprint]')`); await sleep(300);
-chk('delivery print de-identified', await ev(`window.__printed===2 && !/UH-55123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint) && /Robson group/.test(__lastPrint)`));
+chk('delivery print de-identified, date only (no time)', await ev(`window.__printed===2 && !/UH-55123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint) && /Robson group/.test(__lastPrint) && !/03:10/.test(__lastPrint) && /Date of birth/.test(__lastPrint)`));
 await ev(`C('#ob_ident')`); await sleep(300); await ev(`C('[data-act=obgprint]')`); await sleep(300);
-chk('identifiers for one print only (name escaped)', await ev(`window.__printed===3 && /UH-55123/.test(__lastPrint) && /&lt;img/.test(__lastPrint) && !$('#ob_ident').checked && obgIdent===false && !window.__xss`));
+chk('identifiers for one print only (name escaped, time shown)', await ev(`window.__printed===3 && /UH-55123/.test(__lastPrint) && /03:10/.test(__lastPrint) && /&lt;img/.test(__lastPrint) && !$('#ob_ident').checked && obgIdent===false && !window.__xss`));
 await nav('#/obg?s=home'); chk('leaving clears the print area', await ev(`$('#print').innerHTML===''`));
 
 // ---- Calculators and formulary ----

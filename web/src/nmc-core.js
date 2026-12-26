@@ -143,9 +143,12 @@ function nmcCSV(db, ctx) {
      must not be revealed except to a person authorised by law;
    - DPDP Act 2023: data minimisation; family-planning procedures (sterilisation, IUCD, vasectomy...) are treated the same way.
    Matched by procedure name (case-insensitive) or by the pack's 'Family planning' category. Errs on the side of withholding. */
-const LOG_CONFIDENTIAL_RE = /\bMTPs?\b|termination of pregnancy|abortion|\bMVA\b|manual vacuum aspiration|dilatation (and|&) evacuation|\bD\s*&\s*E\b|steril[iy][sz]ation|tubectomy|tubal ligation|minilap|recanali[sz]ation|\b(PP|PA)?IUCDs?\b|\bIUDs?\b|copper[\s-]?T\b|vasectomy|\bNSV\b|contracepti/i;
+const LOG_CONFIDENTIAL_RE = /\bMTPs?\b|termination of pregnancy|abortion|\bMVA\b|manual vacuum aspiration|dilatation (and|&) evacuation|\bD\s*&\s*E\b|steril[iy][sz]ation|tubectomy|tubal ligation|minilap|recanali[sz]ation|\b(PP|PA)?IUCDs?\b|\bIUDs?\b|copper[\s-]?T\b|vasectomy|\bNSV\b|contracepti|\bM\.?\s?T\.?\s?P\.?s?\b|medical termination|suction evacuation|\bS\s*&\s*E\b|\bERPC\b|retained products|hysterotomy|\bMMA\b|dilatation (and|&) curettage|\bD\s*&\s*C\b|\bCu[\s-]?T\b|\bLTL\b|\bDMPA\b|injectable contracept|contraceptive implant|\bAntara\b|mifepristone|misoprostol/i;
+/* Indication / notes typed by the resident can name the procedure even when the procedure name does not. */
+const LOG_CONFIDENTIAL_TEXT_RE = /\bM\.?\s?T\.?\s?P|termination of pregnancy|abortion|contracepti|steril|mifepristone/i;
 const LOG_CONFIDENTIAL_CATS = ['family planning'];
-const logConfidential = e => !!e && (LOG_CONFIDENTIAL_RE.test(String(e.proc || '')) || LOG_CONFIDENTIAL_CATS.includes(String(e.cat || '').trim().toLowerCase()));
+const logConfidential = e => !!e && (LOG_CONFIDENTIAL_RE.test(String(e.proc || '')) || LOG_CONFIDENTIAL_CATS.includes(String(e.cat || '').trim().toLowerCase())
+  || LOG_CONFIDENTIAL_TEXT_RE.test(String(e.indication || '')) || LOG_CONFIDENTIAL_TEXT_RE.test(String(e.notes || '')));
 const LOG_WITHHELD = 'Withheld (confidential procedure)';
 /* Patient fields of one entry for an export: { uhid, indication, notes }. uhidOf(pid) -> UHID string. */
 function logExportCells(e, uhidOf, includeUhid) {
@@ -163,4 +166,4 @@ function logExportRows(entries, uhidOf, includeUhid) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, nmcLocalDate, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV, LOG_CONFIDENTIAL_RE, logConfidential, logExportCells, logExportRows };
+if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, nmcLocalDate, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV, LOG_CONFIDENTIAL_RE, LOG_CONFIDENTIAL_TEXT_RE, logConfidential, logExportCells, logExportRows };

@@ -11,6 +11,14 @@ const OBG_FLOW = {
   anc: {
     src: 'MoHFW Guidelines for Antenatal Care and Skilled Attendance at Birth by ANMs/LHVs/SNs (2010); ICMR-DHR Standard Treatment Workflow: Ante-natal management of normal pregnancy (Dec 2025); PMSMA operational guidelines (MoHFW 2016); WHO Recommendations on antenatal care for a positive pregnancy experience (2016); MoHFW National guidelines for diagnosis & management of GDM (2018)',
     defaultSchedule: 'india',
+    /* Pregnancy register limits (W4 Session B fix round, Lead): an active pregnancy beyond `max` weeks today, or before 0,
+       is refused as a dating error; at `postTerm` weeks or more the register warns. */
+    gaLimitsWk: { postTerm: 42, max: 45 },
+    gaLimitsSrc: 'WHO ICD-11 / ACOG post-term ≥42+0 wk',
+    /* Usual cycle length accepted for LMP dating: the same range OBG_CALC.EDD uses (it clamps to 20–60 days), so the
+       form refuses what the calculator would silently change. */
+    cycleDays: { min: 20, max: 60 },
+    cycleDaysSrc: 'Matches the cycle range of OBG_CALC.EDD (cycle-length adjustment, Williams Obstetrics 26th ed)',
     schedules: {
       india: {
         name: 'India (MoHFW): minimum 4 ANC visits',
