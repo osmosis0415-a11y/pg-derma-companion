@@ -24,10 +24,16 @@ registerDept({
   competencies: OBG_NMC.competencies,
   thesisScales: OBG_DATA.thesisScales,
   templates: OBG_DATA.templates,
-  /* Screens arrive in Session B (26 Dec): ANC visit schedule, labour care guide / partograph, labour room log,
-     PPH tracker, calculators, formulary. Until then the shared NMC hub and logbook use this pack's procedures
-     (with the expected P/A/O role) when OBG is the active department. */
-  workflows: []
+  /* Session B screens (web/src/obg.js, route #/obg): descriptors only, no clinical values. Clinical content of the
+     screens: depts/obg-flow.js (OBG_FLOW: ANC schedules, Labour Care Guide alerts, PPH steps, delivery record). */
+  workflows: [
+    { id: 'anc', name: 'Pregnancy & ANC visits', route: '#/obg?s=anc' },
+    { id: 'lcg', name: 'Labour Care Guide', route: '#/obg?s=lcg' },
+    { id: 'del', name: 'Deliveries (labour room log)', route: '#/obg?s=del' },
+    { id: 'pph', name: 'PPH tracker', route: '#/obg?s=pph' },
+    { id: 'calc', name: 'Calculators', route: '#/obg?s=calc' },
+    { id: 'form', name: 'Formulary', route: '#/obg?s=form' }
+  ]
 });
 
 if (typeof module !== 'undefined') module.exports = { OBG: getDept('obg') };

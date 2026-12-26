@@ -60,10 +60,12 @@ function mergeDB(base, local, remote) {
   if (local.nmc || remote.nmc) out.nmc = mergeNmc(base && base.nmc, local.nmc, remote.nmc);
   if (local.med || remote.med) out.med = mergeMed(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta) */
   if (local.surg || remote.surg) { const m = mergeSurg(base && base.surg, local.surg, remote.surg, out.logbook); if (m) out.surg = m; else delete out.surg; }   /* D.surg (Surgery, beta) */
+  if (local.obg || remote.obg) { const m = mergeObg(base && base.obg, local.obg, remote.obg, out.logbook); if (m) out.obg = m; else delete out.obg; }   /* D.obg (OBG, beta) */
   /* Records of a patient deleted on the other phone go too (only when both patient lists are readable) */
   const live = Array.isArray(local.patients) && Array.isArray(remote.patients) && Array.isArray(out.patients) ? new Set(out.patients.map(p => p.id)) : null;
   if (live && nmcPlain(out.med)) for (const k of Object.keys(out.med)) if (Array.isArray(out.med[k])) out.med[k] = out.med[k].filter(r => !(r && typeof r.pid === 'string' && r.pid && !live.has(r.pid)));
   if (out.surg) surgAfterMerge(out, [local, remote, base], live, typeof surgCtx === 'function' ? surgCtx() : {});
+  if (out.obg && typeof obgAfterMerge === 'function') obgAfterMerge(out, [local, remote, base], live, typeof obgCtx === 'function' ? obgCtx() : {});
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
@@ -149,6 +151,35 @@ function mergeSurg(b, l, r, logbook) {
   o.ots = merge('ots', e => signed.has(e.id) && oneSide(e.id));
   const alive = new Set(o.ots.map(e => e.id));
   for (const k of ['comps', 'checks', 'notes']) o[k] = merge(k, e => alive.has(e.otId) && oneSide(e.otId)).filter(e => alive.has(e.otId));
+  return JSON.parse(JSON.stringify(o));   /* own copy: the repair step must not edit the local database in place */
+}
+/* D.obg (OBG, beta): one record per pregnancy, ANC visit, labour, delivery and PPH episode. A record edited on both devices
+   merges per field; rows inside a record (labour observations, PPH blood-loss and vitals entries) merge per row by id, and
+   tick lists (ANC checks / danger signs, AMTSL items, PPH steps) per key, so two phones can chart the same labour.
+   A delivery deleted on one device but edited on the other, or whose logbook entry is signed, stays.
+   Links to patients, pregnancies and the logbook are repaired afterwards by obgAfterMerge (obg-core.js). */
+const OBG_SYNC_LISTS = ['pregs', 'ancs', 'lcg', 'dels', 'pphs'];
+const OBG_SYNC_ROWS = { lcg: ['obs'], pphs: ['losses', 'vitals'] }, OBG_SYNC_KEYS = { ancs: ['checks', 'danger'], dels: ['amtsl', 'rob'], pphs: ['steps'] };
+const obgSyncRecs = x => nmcArr(x).filter(e => typeof e.id === 'string' && e.id && typeof e.pid === 'string');
+const obgSyncKeys = (b, l, r) => { const bb = nmcPlain(b) || {}, ll = nmcPlain(l) || {}, rr = nmcPlain(r) || {}, o = {}; for (const j of nmcKeys(ll, rr)) { const v = merge3Val(bb[j], ll[j], rr[j]); if (v !== undefined) o[j] = v; } return o; };
+function mergeObgRec(b, l, r, k) {
+  b = nmcPlain(b) || {}; const m = {};
+  for (const f of nmcKeys(l, r)) { const v = merge3Val(b[f], l[f], r[f]); if (v !== undefined) m[f] = v; }
+  const ed = [l.updatedAt, r.updatedAt].filter(x => typeof x === 'string').sort().pop(); if (ed) m.updatedAt = ed;
+  for (const f of OBG_SYNC_ROWS[k] || []) m[f] = merge3Arr(nmcArr(b[f]), nmcArr(l[f]), nmcArr(r[f]));
+  for (const f of OBG_SYNC_KEYS[k] || []) m[f] = obgSyncKeys(b[f], l[f], r[f]);
+  return m;
+}
+function mergeObg(b, l, r, logbook) {
+  const o = mergeNmc(b, l, r); if (!o) return undefined;
+  l = nmcPlain(l) || r; r = nmcPlain(r) || l; b = nmcPlain(b) || {};
+  const Ld = new Set(obgSyncRecs(l.dels).map(e => e.id)), Rd = new Set(obgSyncRecs(r.dels).map(e => e.id));
+  const signed = new Set((Array.isArray(logbook) ? logbook : []).filter(e => e && e.delId && isLocked(e)).map(e => e.delId));
+  for (const k of OBG_SYNC_LISTS) {
+    const keep = e => k === 'dels' && signed.has(e.id) && Ld.has(e.id) !== Rd.has(e.id);
+    const B = obgSyncRecs(b[k]), L = obgSyncRecs(l[k]), R = obgSyncRecs(r[k]), at = a => new Map(a.map(e => [e.id, e])), bm = at(B), lm = at(L), rm = at(R);
+    o[k] = merge3Arr(B.filter(e => !keep(e)), L, R).map(e => lm.has(e.id) && rm.has(e.id) ? mergeObgRec(bm.get(e.id), lm.get(e.id), rm.get(e.id), k) : e);
+  }
   return JSON.parse(JSON.stringify(o));   /* own copy: the repair step must not edit the local database in place */
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };
@@ -319,7 +350,7 @@ const Sync = {
       await this.syncPhotos();
       D.sync.last = new Date().toISOString(); D.sync.fail = 0;   // local-only; read by the usage heartbeat
       this.set('ok', 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !(typeof surgHold === 'function' && surgHold()) && !$('#sheet').classList.contains('open')) render(); }
+      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !(typeof surgHold === 'function' && surgHold()) && !(typeof obgHold === 'function' && obgHold()) && !$('#sheet').classList.contains('open')) render(); }
     } catch (e) {
       this.quiet = false; console.warn('sync', e);
       if (e.code === 'drive/token') this.set('reconnect', 'Tap to reconnect Google Drive');

@@ -27,7 +27,7 @@ ok('every calculator has a source', Object.values(o.calculators).every(c => type
 ok('every diagnosis has icd10', o.diagnoses.every(d => typeof d.icd10 === 'string'));
 ok('log classifications present', ['robson', 'tear', 'pphStage', 'csUrgency', 'figo_aub', 'mode'].every(k => o.classifications[k] && o.classifications[k].items.length));
 ok('DRP posting present', o.postings.some(p => /district/i.test(JSON.stringify(p))));
-ok('no workflow routes yet (Session B)', o.workflows.length === 0);
+ok('workflow routes are descriptors only (Session B)', o.workflows.length === 6 && o.workflows.every(w => typeof w.name === 'string' && /^#\/obg\?s=\w+$/.test(w.route) && Object.keys(w).every(k => ['id', 'name', 'route'].includes(k))));
 ok('pack is frozen', Object.isFrozen(o));
 ok('surgery pack untouched', g('getDept("surgery").degree') === 'MS' && g('getDept("surgery").procedures.length') > 0);
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
