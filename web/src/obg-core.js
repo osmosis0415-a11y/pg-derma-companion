@@ -595,7 +595,7 @@ function obgCalcRun(id, c, v, todayISO) {
    - children whose pregnancy is gone lose the link; the signed entry wins over the delivery, the delivery over an unsigned entry. */
 function obgAfterMerge(out, sides, livePids, ctx) {
   const m = obgData(out, true), was = new Map();
-  sides.forEach((db, i) => { if (db && obgPlain(db.obg) && Array.isArray(db.obg.dels)) for (const d of db.obg.dels) if (obgRecOk(d, 'dels')) { if (!was.has(d.id)) was.set(d.id, []); was.get(d.id).push(Object.assign({ _side: i }, d)); } });
+  sides.forEach((db, i) => { if (db && obgPlain(db.obg) && Array.isArray(db.obg.dels)) for (const d of db.obg.dels) if (obgRecOk(d, 'dels')) { if (!was.has(d.id)) was.set(d.id, []); was.get(d.id).push(Object.assign({}, d, { _side: i })); } });
   const alive = new Set(m.dels.map(d => d.id));
   if (!Array.isArray(out.logbook)) out.logbook = [];
   out.logbook = out.logbook.filter(e => !(e && typeof e.delId === 'string' && was.has(e.delId) && !alive.has(e.delId) && !isLocked(e))).map(e => (e && typeof e.delId === 'string' ? Object.assign({}, e) : e));

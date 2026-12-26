@@ -466,7 +466,7 @@ ACT.wanoname = () => {
 /* A saved default template must never keep the patient's name: the full name and each part of it (2+ letters) become {name}. */
 function waNameOut(text, p) {
   const full = String((p && p.name) || '').trim(); if (!full) return text;
-  const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), parts = [full, ...full.split(/\s+/).filter(w => [...w].length >= 2)].sort((a, b) => b.length - a.length);
+  const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), parts = [full, ...full.split(/[\s.\-'’]+/).filter(w => [...w].length >= 2)].sort((a, b) => b.length - a.length);
   let out = text; for (const w of [...new Set(parts)]) out = out.replace(new RegExp('(^|[^\\p{L}\\p{N}])' + q(w) + '(?![\\p{L}\\p{N}])', 'giu'), '$1{name}');
   return out.replace(/\{name\}(\s+\{name\})+/g, '{name}');
 }

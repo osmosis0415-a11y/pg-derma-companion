@@ -312,7 +312,7 @@ function logSummary() {
     rows.push([nm, (logProcs().find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
   return rows;
 }
-ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows(logIncUhid())], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx');
+ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows(logIncUhid())], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx'), ($('#lg_uhid') && ($('#lg_uhid').checked = false));
 /* The printed logbook (may carry UHIDs) never lingers in the DOM: cleared shortly after the print dialog closes. */
 let logPrintNo = 0;
 ACT.logpdf = () => {
@@ -322,7 +322,7 @@ ACT.logpdf = () => {
   const pr = $('#print'), no = ++logPrintNo; pr.dataset.src = 'logbook';
   pr.innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
   addEventListener('afterprint', () => setTimeout(() => { const p = $('#print'); if (no === logPrintNo && p && p.dataset.src === 'logbook') { p.innerHTML = ''; delete p.dataset.src; } }, 1500), { once: true });
-  window.print();
+  window.print(); if ($('#lg_uhid')) $('#lg_uhid').checked = false;
 };
 
 /* ---------- THESIS ---------- */

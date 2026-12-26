@@ -19,6 +19,7 @@ function render() {
   if (ROUTE.path !== 'batch' && typeof Cloud !== 'undefined') Cloud.stop();
   if (ROUTE.path !== 'med' && typeof medReset === 'function') medReset(); /* discharge "include identifiers" never outlives the route */
   if (ROUTE.path !== 'surg' && typeof surgReset === 'function') surgReset(); /* same for the operation note */
+  { const pr = document.getElementById('print'); if (pr && pr.dataset.src === 'logbook' && ROUTE.path !== 'logbook') { pr.innerHTML = ''; delete pr.dataset.src; } } /* logbook print may hold UHIDs */
   if (ROUTE.path !== 'obg' && typeof obgReset === 'function') obgReset(); /* and the OBG delivery / PPH prints and timers */
   if (typeof AppCfg !== 'undefined') AppCfg.apply(); document.body.classList.toggle('onhome', ROUTE.path === 'home');
   if (ROUTE.path !== 'admin' && adminUnsub) { adminUnsub(); adminUnsub = null; }

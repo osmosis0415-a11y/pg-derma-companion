@@ -398,7 +398,7 @@ ACT.obgqstart = el => {
   const m = obgData(D, false), d = obgFind(m, 'dels', val('oq_del')), pid = d ? d.pid : val('oq_pid'), bt = val('oq_bt');
   if (!d && !P(pid)) return toast('Choose the delivery or the patient');
   if (!obgDtOk(bt)) return toast('Enter the time of birth');
-  if (bt.slice(0, 10) > today()) return toast('The time of birth cannot be in the future');
+  if (bt.slice(0, 10) > today() || obgFuture(bt, obgLocalNow())) return toast('The time of birth cannot be in the future');
   const w = obgData(D, true), now = obgNow(), x = { id: el.dataset.id, pid: pid || '', pregId: d ? d.pregId : '', delId: d ? d.id : '', birthAt: bt, losses: [], vitals: [], steps: {}, notes: '', at: now, updatedAt: now };
   w.pphs.push(x); Store.save(); toast('PPH tracker started'); obgGo({ s: 'pph', x: x.id });
 };
