@@ -353,8 +353,8 @@ a.hint{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration
 .opts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .opt{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:15px;color:var(--ink);cursor:pointer}
 .opt b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px}
-.opt.right{border-color:#16a34a;background:#f0fdf4}.opt.right b{background:#16a34a;color:#fff}.opt.wrong{border-color:#dc2626;background:#fef2f2}.opt.wrong b{background:#dc2626;color:#fff}.opt.dim{opacity:.6}
-.expl{border-radius:12px;padding:12px;background:var(--accs);margin-bottom:12px}.expl.ok{background:#f0fdf4}.expl.no{background:#fff7ed}.expl p{margin:6px 0}.expl small{color:var(--mut)}
+.opt.right{border-color:#16a34a;background:rgba(22,163,74,.1)}.opt.right b{background:#16a34a;color:#fff}.opt.wrong{border-color:#dc2626;background:rgba(220,38,38,.1)}.opt.wrong b{background:#dc2626;color:#fff}.opt.dim{opacity:.6}
+.expl{border-radius:12px;padding:12px;background:var(--accs);margin-bottom:12px}.expl.ok{background:rgba(22,163,74,.1)}.expl.no{background:rgba(234,88,12,.1)}.expl p{margin:6px 0}.expl small{color:var(--mut)}
 .flash{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 18px;min-height:180px;margin-bottom:14px;display:flex;flex-direction:column;justify-content:center}.flash h2{font-size:19px;line-height:1.45;margin:0}
 .flash hr{border:none;border-top:1px dashed var(--line);margin:14px 0}.flash .pre{white-space:pre-line;margin:0;line-height:1.6}
 .flash.pearl{align-items:flex-start;gap:10px;border-left:4px solid var(--acc)}.flash.pearl svg{color:#ea580c;width:26px;height:26px}
@@ -363,7 +363,8 @@ a.hint{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration
 #spotguess{margin-bottom:10px}
 .endsess{display:block;margin:18px auto 0;background:none;border:none;color:var(--mut)}
 .donecard{text-align:center;padding:26px 16px}.donecard h2{margin:10px 0 4px}.btnrow.center{justify-content:center}
-@media (prefers-color-scheme:dark){.opt.right,.expl.ok{background:#052e16}.opt.wrong{background:#450a0a}.expl.no{background:#431407}}
+/* Tints sit on the theme's own card colour, so the text stays readable in every theme whatever the phone's light/dark setting. */
+@supports (background:color-mix(in srgb,red,blue)){.opt.right,.expl.ok{background:color-mix(in srgb,#16a34a 10%,var(--card))}.opt.wrong{background:color-mix(in srgb,#dc2626 8%,var(--card))}.expl.no{background:color-mix(in srgb,#ea580c 9%,var(--card))}}
 .citem ol{margin:6px 0 6px 18px;padding:0}.citem .okc{color:#15803d;font-weight:600}.citem .pre{white-space:pre-line}
 
 /* Feed (swipe-up cards) */
@@ -819,3 +820,16 @@ body.th-clinical .ksum,body.th-clinical .kpearl p{font-family:"Source Serif 4",G
 .whoopt{flex:1 1 110px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px inherit;text-align:center;white-space:normal;cursor:pointer}
 .whoopt[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
 .whoitem.open{border-left:4px solid var(--amber);padding-left:10px}
+/* QBank: the reason under each option */
+.opt span{flex:1;min-width:0}.opt span small{display:block;margin-top:4px;font-size:13.5px;line-height:1.45;color:var(--mut)}.opt.dim:has(small){opacity:1}
+.qrev .opt{cursor:default}.qrev input{margin:4px 0}.chip small{opacity:.8}
+.thlist a{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;line-height:1.45}.thlist b{color:var(--acc);min-width:20px}.thlist span{flex:1}.thlist small{color:var(--mut);white-space:nowrap}
+.thans section{padding:10px 0;border-top:1px solid var(--line)}.thans h4{margin:0 0 6px;font-size:15.5px}.thans h4 small{font-weight:500;color:var(--mut)}.thans ul{margin:0;padding-left:18px;line-height:1.5}
+.thp{display:flex;gap:10px;align-items:flex-start;padding:8px 0;line-height:1.5}.thp input{width:20px;height:20px;flex:none;margin:2px 0 0}
+.thbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.thbar b{font-size:18px}
+.opt.right span small,.opt.wrong span small{color:var(--ink);opacity:.9}
+/* Study mentor */
+.mtnote{border-left:4px solid var(--acc)}.mtnote p{margin:0;font-size:16.5px;line-height:1.5}
+.mtask{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}.mtask>div{flex:1;min-width:0}.mtask small{display:block;color:var(--mut);margin-top:2px;line-height:1.45}.mtask .btn{flex:none}
+.mtok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap}.mtok svg{width:18px;height:18px}
+.topics .mtl.weak{color:var(--ink);font-weight:700}
