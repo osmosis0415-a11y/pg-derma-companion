@@ -68,7 +68,7 @@ eq('OBG family-planning names matched by name alone', [], fp.filter(n => !logCon
 eq('OBG non-FP procedures not matched (except D&C, suction evacuation and recanalisation)', ['Dilatation and curettage (D&C)', 'Suction evacuation of molar pregnancy', 'Tubal microsurgery (recanalisation)'], OBG_NMC.procedures.filter(p => p[1] !== 'Family planning' && logConfidential({ proc: p[0] })).map(p => p[0]).sort());
 
 /* Security re-gate (26 Dec): indication / notes use the full pattern; known false positives stay unmatched. */
-const TXT_POS = ['Second trimester termination', 'misoprostol induction for anomaly', 'PPIUCD insertion', 'Cu-T380A', 'tubectomy with LSCS', 'LTL', 'NSV camp', 'S&E', 'S/E', 'ERPC', 'DMPA', 'Antara', 'D and C', 'Suction and evacuation', 'EVA', 'Implanon', 'LSCS + TL', 'M.T.P.'];
+const TXT_POS = ['Second trimester termination', 'misoprostol induction for anomaly', 'PPIUCD insertion', 'Cu-T380A', 'tubectomy with LSCS', 'LTL', 'NSV camp', 'S&E', 'S/E', 'ERPC', 'DMPA', 'Antara', 'D and C', 'Suction and evacuation', 'EVA', 'Implanon', 'LSCS + TL', 'M.T.P.', 'Copper T380A', 'LNG-IUS', 'Mirena', 'Evacuation of RPOC', 'Ethacridine instillation', 'post-abortal', 'MTP jointly decided'];
 eq('confidential wording in indication/notes is withheld', [], TXT_POS.filter(t => !logConfidential({ proc: 'Induction of labour', indication: t }) || !logConfidential({ proc: 'Other', notes: t })));
 const TXT_NEG = ['sterile field', 'corn over 1st MTP joint', 'Venous cut-down', 'cut down', 'skin biopsy', 'cuticle', 'Hernia repair'];
 eq('ordinary entries are not withheld', [], TXT_NEG.filter(t => logConfidential({ proc: t, indication: t, notes: t })));
