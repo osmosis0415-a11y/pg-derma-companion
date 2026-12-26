@@ -3,7 +3,7 @@ import fs from 'fs';
 const MOCK = fs.readFileSync(new URL('./fs-shared-mock.js', import.meta.url), 'utf8');
 const DLG = fs.readFileSync(new URL('./dlg-auto.js', import.meta.url), 'utf8');
 const base = 'http://127.0.0.1:9335';
-const sleep = ms => new Promise(r => setTimeout(r, ms)); const chk = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
+const sleep = ms => new Promise(r => setTimeout(r, ms)); let fails = 0; const chk = (n, c) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const page = async target => {
   const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let id = 0; const pend = {}, errs = [];
@@ -83,4 +83,5 @@ await A.ev(`deleteBatchAll('${code}')`); await sleep(500);
 chk('batch delete removes rooms', await A.ev(`!Object.keys(JSON.parse(localStorage.fsmock)).some(k=>k.includes('/rooms/'))`));
 const errs = [...A.errs, ...B.errs, ...C.errs].filter(e => e && !/getComputedStyle/.test(e));
 console.log('ERRORS', JSON.stringify(errs).slice(0, 800));
-process.exit(0);
+if (fails) console.log(fails + ' check(s) failed');
+process.exit(fails ? 1 : 0);

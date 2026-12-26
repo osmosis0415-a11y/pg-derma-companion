@@ -14,7 +14,7 @@ const ok = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== undef
 
 const s = g('getDept("surgery")');
 ok('surgery registers as MS / NMC / clinical', !!s && s.kind === 'clinical' && s.regulator === 'NMC' && s.degree === 'MS');
-ok('three packs listed in order', g('listDepts().map(d=>d.id).join()') === 'derma,medicine,surgery');
+ok('derma, medicine, surgery listed first', g('listDepts().map(d=>d.id).slice(0,3).join()') === 'derma,medicine,surgery');
 ok('derma scores unchanged (no Surgery calculators in SCORES)', !Object.keys(g('SCORES')).some(k => k in s.calculators));
 ok('surgery off without Beta', g('D = {settings:{dept:"surgery"}}; activeDept()') === 'derma');
 ok('surgery on with Beta', g('D = {settings:{dept:"surgery", betaDepts:true}}; activeDept()') === 'surgery');

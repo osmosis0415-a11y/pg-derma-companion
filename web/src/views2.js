@@ -249,6 +249,7 @@ function vLogbook() {
   ${chips('lr', [['', 'All roles'], ...ROLES.map(r => [r, r])], role)}
   <div class="chips scroll">${[['', 'All categories'], ...[...new Set(logProcs().map(p => p[1]))].map(c => [c, c])].map(([k, l]) => `<a class="chip${k === cat ? ' on' : ''}" href="${qs({ c: k })}">${esc(l)}</a>`).join('')}</div>
   <div class="btnrow wrap"><button class="btn sm" data-act="logxlsx">⬇ Excel</button><button class="btn sm ghost" data-act="logpdf">🖨 PDF (print)</button><a class="btn sm ghost" href="#/targets">🎯 Targets</a></div>
+  <label class="row small" id="lg_uhid_row"><input type="checkbox" id="lg_uhid"> Include UHIDs in this export</label><p class="tiny muted" id="lg_uhid_note">Off by default. MTP and family-planning entries never show UHID, indication or notes (MTP Act s.5A).</p>
   <div class="list">${list.map(l => `<a class="li" href="#/logadd?id=${esc(encodeURIComponent(l.id))}"><div><b>${esc(l.proc)}</b><small>${fmt(l.date)} · ${esc(l.role)} · ${esc(l.year)}${l.pid ? ' · ' + esc(P(l.pid)?.uhid || '') : ''}${l.supervisor ? ' · ' + esc(l.supervisor) : ''}${isLocked(l) ? ' · signed (locked)' : ''}</small></div><span class="badge ${l.role === 'Performed' ? 'green' : ''}">${l.role[0]}</span></a>`).join('') || empty('No logbook entries', 'Log procedures from any visit or tap ＋')}</div>`;
   $('[data-group="lr"]').addEventListener('click', () => setTimeout(() => go(qs({ r: getChips('lr') }))));
 }
@@ -257,11 +258,13 @@ function vLogAdd() {
   const p = v ? P(v.pid) : ex?.pid ? P(ex.pid) : null;
   if (ex && isLocked(ex)) { setTitle('Signed entry'); main().innerHTML = `<div class="card"><p class="warn">Signed by ${esc(ex.signedBy)} on ${fmt(ex.signedAt)}. Signed entries are locked and cannot be edited or deleted.</p><p><b>${esc(ex.proc)}</b></p><p class="small">${fmt(ex.date)} · ${esc(ex.role)} · ${esc(ex.year)}${ex.supervisor ? ' · ' + esc(ex.supervisor) : ''}</p></div>`; return; }
   const ot = ex ? surgOtOfLog(D, ex) : null; /* entry written by the Surgery OT log: edits here go back to the operation */
+  const dl = ex && typeof obgDelOfLog === 'function' ? obgDelOfLog(D, ex) : null; /* same for a delivery in the OBG labour room log */
   setTitle(ex ? 'Edit entry' : 'Log procedure');
   const recent = [...new Set(D.logbook.slice(-30).map(l => l.proc))].slice(-8);
   const PL = logProcs();
   main().innerHTML = `<div class="form card">
   ${ot ? `<p class="small muted" id="l_otlink">Linked to an operation in the OT log: changes here also update the operation.${surgOn() ? ` <a class="link" href="#/surg?s=ot&amp;e=${esc(encodeURIComponent(ot.id))}">Open the operation</a>` : ''}</p>` : ''}
+  ${dl ? `<p class="small muted" id="l_dellink">Linked to a delivery in the labour room log: changes here also update the delivery.${obgOn() ? ` <a class="link" href="#/obg?s=del&amp;e=${esc(encodeURIComponent(dl.id))}">Open the delivery</a>` : ''}</p>` : ''}
   ${p ? `<p class="small"><b>${esc(ptLabel(p))}</b>${v ? ' · ' + esc(v.label) : ''}</p>` : `<label>Patient UHID (optional)<input id="l_uhid" list="uhids3" value=""><datalist id="uhids3">${D.patients.map(x => `<option value="${esc(x.uhid)}">`).join('')}</datalist></label>`}
   ${recent.length ? `<label>Recent</label><div class="chips">${recent.map(r => `<button type="button" class="chip" data-act="lpick" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
   <label>Procedure<select id="l_proc">${[...new Set(PL.map(p => p[1]))].map(c => `<optgroup label="${esc(c)}">${PL.filter(p => p[1] === c).map(p => `<option${ex?.proc === p[0] ? ' selected' : ''}>${esc(p[0])}</option>`).join('')}</optgroup>`).join('')}<option value="__other"${ex && !PL.some(p => p[0] === ex.proc) ? ' selected' : ''}>Other…</option></select></label>
@@ -285,8 +288,9 @@ ACT.logsave = el => {
   const data = { proc, cat: (logProcs().find(p => p[0] === proc) || [, 'Other'])[1], role: getChips('l_role'), date: val('l_date'), year: val('l_year'), indication: val('l_ind'), site: val('l_site'), supervisor: val('l_sup'), notes: val('l_notes'), pid, vid: el.dataset.vid || null };
   const ex = el.dataset.id ? D.logbook.find(l => l.id === el.dataset.id) : null, linked = !!surgOtOfLog(D, ex);
   if (linked) { const err = surgLogEditErr(D, ex, data, today()); if (err) return toast(err); if (ex.proc === data.proc) data.cat = ex.cat; }
+  const dlk = !!ex && typeof obgDelOfLog === 'function' && !!obgDelOfLog(D, ex); if (dlk) { const err = obgLogEditErr(D, ex, data, today()); if (err) return toast(err); if (ex.proc === data.proc) data.cat = ex.cat; }
   D.settings.lastSup = data.supervisor;
-  if (el.dataset.id) { Object.assign(ex, data); if (linked) surgPullLog(D, ex); } else D.logbook.push(Object.assign({ id: uid() }, data));
+  if (el.dataset.id) { Object.assign(ex, data); if (linked) surgPullLog(D, ex); if (dlk) obgPullLog(D, ex); } else D.logbook.push(Object.assign({ id: uid() }, data));
   Store.save(); toast('Logged'); history.back();
 };
 ACT.logdel = async el => { if (isLocked(D.logbook.find(l => l.id === el.dataset.id))) return toast('This entry is signed and locked'); if (!(await uiConfirm(surgOtOfLog(D, D.logbook.find(l => l.id === el.dataset.id)) ? 'Delete this logbook entry? The operation stays in the OT log, and saving it again puts the entry back.' : 'Delete entry?'))) return; D.logbook = D.logbook.filter(l => l.id !== el.dataset.id); Store.save(); history.back(); };
@@ -297,11 +301,10 @@ function vTargets() {
   <button class="btn" data-act="tgtsave">Save targets</button></div>`;
 }
 ACT.tgtsave = () => { $$('.tgt').forEach(e => D.settings.procTargets[e.dataset.p] = +e.value); Store.save(); toast('Targets saved'); history.back(); };
-function logRows() {
-  const rows = [['S.No', 'Date', 'Residency year', 'Procedure', 'Category', 'Role', 'Patient UHID', 'Indication / diagnosis', 'Site', 'Supervisor', 'Notes', 'Faculty signature']];
-  D.logbook.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((l, i) => rows.push([i + 1, l.date, l.year, l.proc, l.cat, l.role, P(l.pid)?.uhid || '', l.indication || '', l.site || '', l.supervisor || '', l.notes || '', '']));
-  return rows;
-}
+/* Export rows: see logExportRows in nmc-core.js (UHID only when asked; never for MTP / family planning). */
+const logUhidOf = pid => P(pid)?.uhid || '';
+const logIncUhid = () => !!$('#lg_uhid')?.checked;   /* read per export, never saved */
+const logRows = includeUhid => logExportRows(D.logbook, logUhidOf, includeUhid === true);
 function logSummary() {
   const rows = [['Procedure', 'Category', 'Target', ...['JR1', 'JR2', 'JR3'].flatMap(y => [y + ' P', y + ' A', y + ' O']), 'Total performed', '% of target']];
   const names = [...new Set([...logProcs().map(p => p[0]), ...D.logbook.map(l => l.proc)])];
@@ -309,13 +312,17 @@ function logSummary() {
     rows.push([nm, (logProcs().find(p => p[0] === nm) || [, 'Other'])[1], t, ...['JR1', 'JR2', 'JR3'].flatMap(y => ROLES.map(r => L.filter(l => l.year === y && l.role === r).length)), perf, t ? Math.round(perf / t * 100) : '']); }
   return rows;
 }
-ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows()], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx');
+ACT.logxlsx = () => download(makeXLSX([['Logbook', logRows(logIncUhid())], ['Summary', logSummary()]]), 'NMC-logbook-' + today() + '.xlsx'), ($('#lg_uhid') && ($('#lg_uhid').checked = false));
+/* The printed logbook (may carry UHIDs) never lingers in the DOM: cleared shortly after the print dialog closes. */
+let logPrintNo = 0;
 ACT.logpdf = () => {
-  const s = D.settings;
-  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th><th>UHID</th><th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td><td>${esc(P(l.pid)?.uhid || '')}</td><td>${esc(l.indication || '')}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>${pk ? 'Head of Department' : 'HOD, DVL'}</span></div>` : ''; };
+  const s = D.settings, inc = logIncUhid();
+  const sec = y => { const L = D.logbook.filter(l => l.year === y).sort((a, b) => a.date.localeCompare(b.date)); return L.length ? `<h2>${y}</h2><table><thead><tr><th>#</th><th>Date</th><th>Procedure</th><th>Role</th>${inc ? '<th>UHID</th>' : ''}<th>Indication</th><th>Supervisor</th><th>Sign</th></tr></thead><tbody>${L.map((l, i) => { const c = logExportCells(l, logUhidOf, inc); return `<tr><td>${i + 1}</td><td>${fmt(l.date)}</td><td>${esc(l.proc)}</td><td>${esc(l.role)}</td>${inc ? `<td>${esc(c.uhid)}</td>` : ''}<td>${esc(c.indication)}</td><td>${esc(l.supervisor || '')}</td><td></td></tr>`; }).join('')}</tbody></table><div class="sig"><span>Unit Head</span><span>PG Guide</span><span>${pk ? 'Head of Department' : 'HOD, DVL'}</span></div>` : ''; };
   const pk = logPack();
-  $('#print').innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
-  window.print();
+  const pr = $('#print'), no = ++logPrintNo; pr.dataset.src = 'logbook';
+  pr.innerHTML = `<h1>PG Procedure Logbook — ${pk ? esc(pk.degree + ' ' + pk.name) : 'MD Dermatology, Venereology & Leprosy'}</h1><p><b>Resident:</b> Dr. ${esc(s.name || '________')} &nbsp; <b>Unit:</b> ${esc(s.unit || '____')} &nbsp; <b>Institution:</b> ${esc(s.inst || '________')} &nbsp; <b>Residency start:</b> ${esc(fmt(s.residencyStart) || '____')}</p>${['JR1', 'JR2', 'JR3'].map(sec).join('')}<h2>Summary</h2><table>${logSummary().map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+  addEventListener('afterprint', () => setTimeout(() => { const p = $('#print'); if (no === logPrintNo && p && p.dataset.src === 'logbook') { p.innerHTML = ''; delete p.dataset.src; } }, 1500), { once: true });
+  window.print(); if ($('#lg_uhid')) $('#lg_uhid').checked = false;
 };
 
 /* ---------- THESIS ---------- */
@@ -486,6 +493,8 @@ ACT.chkreset = () => { delete D.checks[CHECKLISTS[+(ROUTE.q.k || 0)].name]; Stor
 
 /* ---------- MORE & SETTINGS ---------- */
 /* ---------- PROFILE (Instagram-style; replaces "More") ---------- */
+/* Degree line on the profile card: the active department's degree + name from the registry (Derma text unchanged). */
+const profDegree = () => { const id = activeDept(), pk = id !== DEFAULT_DEPT ? getDept(id) : null; return pk && pk.degree && pk.name ? pk.degree + ' ' + pk.name : 'MD Dermatology, Venereology & Leprosy'; };
 function vMore() {
   const s = D.settings, name = s.name || 'Your profile', yr = residencyYear(new Date());
   setTitle(name, false, `<button class="icon" data-act="lock" aria-label="Lock app">${ic('lock')}</button><a class="icon" href="#/settings" aria-label="Settings">${ic('menu')}</a>`);
@@ -495,12 +504,13 @@ function vMore() {
   if (s.betaDepts === true) t.splice(t.findIndex(x => x[0] === '#/logbook') + 1, 0, ['#/nmc', 'check', ((getDept(activeDept()) || {}).regulator || 'NMC') + ' core']);
   if (typeof medOn === 'function' && medOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/med', 'steth', 'Medicine']);
   if (typeof surgOn === 'function' && surgOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/surg', 'steth', 'Surgery']);
+  if (typeof obgOn === 'function' && obgOn()) t.splice(t.findIndex(x => x[0] === '#/nmc') + 1, 0, ['#/obg', 'steth', 'OBG']);
   if (typeof studioOn === 'function' && studioOn()) t.splice(t.findIndex(x => x[0] === '#/thesis') + 1, 0, ['#/studio', 'grad', 'Thesis Studio (beta)']);
   const ph = [...D.photos].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   main().innerHTML = `${inviteCardHTML()}<section class="prof">
     <div class="phead"><div class="pbig hot">${esc(initials(s.name || 'PG'))}</div>
       <div class="pstats"><a href="#/patients"><b>${D.patients.length}</b><small>patients</small></a><a href="#/vault"><b>${D.photos.length}</b><small>photos</small></a><a href="#/logbook"><b>${perf}</b><small>procedures</small></a></div></div>
-    <div class="pbio"><b>${esc(s.name ? 'Dr. ' + s.name : 'Add your name in Settings')}</b><span>MD Dermatology, Venereology & Leprosy · ${esc(yr)}</span>${s.inst || s.unit ? `<span class="muted">${esc([s.inst, s.unit].filter(Boolean).join(' · '))}</span>` : ''}</div>
+    <div class="pbio"><b>${esc(s.name ? 'Dr. ' + s.name : 'Add your name in Settings')}</b><span>${esc(profDegree())} · ${esc(yr)}</span>${s.inst || s.unit ? `<span class="muted">${esc([s.inst, s.unit].filter(Boolean).join(' · '))}</span>` : ''}</div>
     <div class="pbtns"><a class="btn ghost sm" href="#/settings">Edit profile</a><a class="btn ghost sm" href="#/batch">Batch hub</a></div>
     <div class="highlights">${t.map(([h, i, l]) => `<a class="tile hl" href="${h}"><span class="sav">${ic(i)}</span><span>${l}</span></a>`).join('')}</div>
     <div class="ptabs"><span class="on" aria-label="Photos">${ic('grid')}</span></div>

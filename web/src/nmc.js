@@ -279,7 +279,7 @@ function nmcOnChange(e) {
   if (t.classList.contains('nmcrole')) {
     const en = D.logbook.find(x => x.id === t.dataset.id); if (!en) return;
     if (isLocked(en)) { toast('This entry is signed and locked'); return render(); }
-    en.role = t.value; surgPullLog(D, en); /* linked operation, if any */ Store.save(); toast('Role saved'); return;
+    en.role = t.value; surgPullLog(D, en); /* linked operation, if any */ if (typeof obgPullLog === 'function') obgPullLog(D, en); /* or delivery */ Store.save(); toast('Role saved'); return;
   }
   if (t.dataset.comp) {
     const n = nmcN(), id = t.dataset.comp, r = Object.assign({}, n.competencies[id] || {});

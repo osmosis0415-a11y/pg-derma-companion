@@ -820,6 +820,21 @@ body.th-clinical .ksum,body.th-clinical .kpearl p{font-family:"Source Serif 4",G
 .whoopt{flex:1 1 110px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px inherit;text-align:center;white-space:normal;cursor:pointer}
 .whoopt[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
 .whoitem.open{border-left:4px solid var(--amber);padding-left:10px}
+
+/* OBG workflows (beta): tiles, contact status, Labour Care Guide table (scrolls inside its card at 360 px), PPH steps */
+.obgtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}.obgtiles a{display:flex;align-items:center;justify-content:center;min-height:64px;text-align:center;font-weight:600;font-size:13px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.obgli{display:block;overflow-wrap:anywhere}.obgli small{white-space:normal;display:block}
+.obgacts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.obgacts .btn{min-height:44px;padding:8px 12px;font-size:13px}
+.obgct{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.obgct span:first-child{min-width:0;overflow-wrap:anywhere}
+.obgtblw{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}.obgtbl{border-collapse:collapse;font-size:13px;min-width:100%}.obgtbl th,.obgtbl td{border:1px solid var(--line);padding:5px 6px;text-align:center;white-space:nowrap}.obgtbl th:first-child,.obgtbl td:first-child{text-align:left;position:sticky;left:0;background:var(--card);white-space:normal;min-width:96px}
+.obgtbl td.obgal{background:#fde2e2;color:var(--red);font-weight:700}.obgtbl tr.obgsec td{background:var(--accs);font-weight:700;text-align:left}.obgtbl td.obgplan{white-space:normal;min-width:120px;text-align:left}
+.obgsvg{width:100%;height:auto;display:block}.obgsvg text{font-size:10px;fill:var(--mut)}
+.obgstep{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.obgstep>span{min-width:0;overflow-wrap:anywhere}
+.obgstep button{min-height:48px;min-width:88px;flex:none}.obgstep button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.obgsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.obgbig{font-size:28px;font-weight:800;color:var(--acc)}
+fieldset.obgchk label.check{min-height:44px;align-items:center}
+@media (prefers-color-scheme:dark){.obgtbl td.obgal{background:#3b1414}}
 /* QBank: the reason under each option */
 .opt span{flex:1;min-width:0}.opt span small{display:block;margin-top:4px;font-size:13.5px;line-height:1.45;color:var(--mut)}.opt.dim:has(small){opacity:1}
 .qrev .opt{cursor:default}.qrev input{margin:4px 0}.chip small{opacity:.8}

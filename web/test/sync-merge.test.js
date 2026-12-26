@@ -39,4 +39,16 @@ eq('no prototype pollution', undefined, ({}).polluted);
 eq('both sides edit different records -> both kept', ['d1', 'd2'], mergeNmc({ drp: [] }, { drp: [{ id: 'd1' }] }, { drp: [{ id: 'd2' }] }).drp.map(x => x.id).sort());
 eq('mergeDB survives malformed remote nmc', 'DH', mergeDB(db([]), db([], { nmc: good }), db([], { nmc: 42 })).nmc.drp[0].place);
 
+/* D.obg (OBG, beta): records merge per item; rows inside a record (labour observations) per row; ticks per key */
+const ob0 = { v: 1, pregs: [{ id: 'g1', pid: 'p' }], ancs: [], lcg: [{ id: 'l1', pid: 'p', pregId: 'g1', obs: [] }], dels: [], pphs: [{ id: 'h1', pid: 'p', steps: {}, losses: [] }] };
+const obA = J(ob0), obB = J(ob0);
+obA.ancs.push({ id: 'v1', pid: 'p', pregId: 'g1' }); obB.ancs.push({ id: 'v2', pid: 'p', pregId: 'g1' });
+obA.lcg[0].obs.push({ id: 'r1', t: '2026-12-26T01:00' }); obB.lcg[0].obs.push({ id: 'r2', t: '2026-12-26T01:30' });
+obA.pphs[0].steps.txa = '2026-12-26T01:10'; obB.pphs[0].steps.massage = '2026-12-26T01:05'; obB.pphs[0].losses.push({ id: 'x', ml: 300 });
+const om = mergeDB(db([], { obg: ob0 }), db([], { obg: obA }), db([], { obg: obB })).obg;
+eq('obg: ANC visits added on both phones both kept', ['v1', 'v2'], om.ancs.map(x => x.id).sort());
+eq('obg: labour observation rows merge per row', ['r1', 'r2'], om.lcg[0].obs.map(x => x.id).sort());
+eq('obg: PPH steps merge per key, losses per row', [['massage', 'txa'], 1], [Object.keys(om.pphs[0].steps).sort(), om.pphs[0].losses.length]);
+eq('obg: malformed remote keeps local', 1, mergeDB(db([], { obg: ob0 }), db([], { obg: obA }), db([], { obg: 'x' })).obg.ancs.length);
+
 console.log(fails ? fails + ' FAILED' : 'all passed');

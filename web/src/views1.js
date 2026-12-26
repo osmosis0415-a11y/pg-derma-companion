@@ -275,7 +275,7 @@ function vPatient() {
   hydrateImgs();
 }
 ACT.dropout = el => { const p = P(el.dataset.id); p.dropout = el.checked; Store.save(); toast(el.checked ? 'Marked dropout' : 'Dropout cleared'); };
-ACT.delpt = async el => { if (!(await uiConfirm('Delete this patient with all visits, scores and photos? This cannot be undone. Logbook and OT log entries stay as your training record, no longer linked to the patient: check them for names you typed.'))) return; const id = el.dataset.id; const vids = D.visits.filter(v => v.pid === id).map(v => v.id); for (const ph of D.photos.filter(x => x.pid === id)) await deletePhoto(ph.id); D.patients = D.patients.filter(p => p.id !== id); if (typeof medDropPatient === 'function') medDropPatient(D, id); if (typeof surgDropPatient === 'function') surgDropPatient(D, id); D.visits = D.visits.filter(v => v.pid !== id); D.scores = D.scores.filter(s => !vids.includes(s.vid)); D.pins = D.pins.filter(s => !vids.includes(s.vid)); D.inv = D.inv.filter(i => i.pid !== id); D.reminders = D.reminders.filter(r => r.pid !== id); D.logbook.forEach(l => { if (l.pid === id) l.pid = null; }); Store.save(); go('#/patients'); };
+ACT.delpt = async el => { if (!(await uiConfirm('Delete this patient with all visits, scores and photos? This cannot be undone. Logbook and OT log entries stay as your training record, no longer linked to the patient: check them for names you typed.'))) return; const id = el.dataset.id; const vids = D.visits.filter(v => v.pid === id).map(v => v.id); for (const ph of D.photos.filter(x => x.pid === id)) await deletePhoto(ph.id); D.patients = D.patients.filter(p => p.id !== id); if (typeof medDropPatient === 'function') medDropPatient(D, id); if (typeof surgDropPatient === 'function') surgDropPatient(D, id); if (typeof obgDropPatient === 'function') obgDropPatient(D, id); D.visits = D.visits.filter(v => v.pid !== id); D.scores = D.scores.filter(s => !vids.includes(s.vid)); D.pins = D.pins.filter(s => !vids.includes(s.vid)); D.inv = D.inv.filter(i => i.pid !== id); D.reminders = D.reminders.filter(r => r.pid !== id); D.logbook.forEach(l => { if (l.pid === id) l.pid = null; }); Store.save(); go('#/patients'); };
 ACT.editpt = el => {
   const p = P(el.dataset.id);
   openSheet(`<h3>Edit patient</h3><div class="form">
@@ -426,32 +426,55 @@ function waDate(pid, tid) {
   const r = up.find(r => (WA_DATE[tid] || WA_REVIEW).includes(r.type)) || (WA_DATE[tid] ? null : up[0]);
   return r ? fmt(r.date) : '____';
 }
+/* Patient messages. Derma uses WA_TEMPLATES (data.js). An active Beta department with its own templates uses the pack's list.
+   Department messages (e.g. pregnancy texts in OBG) are filled with the FIRST name only, and the name can be removed before
+   sending: a message read on a shared phone should reveal as little as possible. */
+const waPack = () => { const id = activeDept(), pk = id !== DEFAULT_DEPT ? getDept(id) : null; return pk && Array.isArray(pk.templates) && pk.templates.length ? pk : null; };
+const waFirstName = n => String(n || '').trim().split(/\s+/)[0] || '';
+let WA_TID = 'biopsy';
 function vWA() {
   const p = P(ROUTE.id); if (!p) return go('#/patients');
   setTitle('WhatsApp care card');
-  const lang = ['en', 'hi', 'te'].includes(ROUTE.q.l) ? ROUTE.q.l : (D.settings.lang || 'en'), tid = WA_TEMPLATES.some(t => t.id === ROUTE.q.t) ? ROUTE.q.t : 'biopsy';
-  const T = WA_TEMPLATES.find(t => t.id === tid), custom = (D.templates[tid] || {})[lang];
-  const raw = (custom || T[lang]).replaceAll('____', '{date}'); /* templates saved earlier with a blank date get their date back */
+  const pk = waPack(), TL = pk ? pk.templates : WA_TEMPLATES;
+  const lang = ['en', 'hi', 'te'].includes(ROUTE.q.l) ? ROUTE.q.l : (D.settings.lang || 'en'), tid = TL.some(t => t.id === ROUTE.q.t) ? ROUTE.q.t : (pk ? TL[0].id : 'biopsy');
+  WA_TID = tid;
+  const T = TL.find(t => t.id === tid), custom = (D.templates[tid] || {})[lang];
+  const raw = (custom || T[lang] || T.en || '').replaceAll('____', '{date}'); /* templates saved earlier with a blank date get their date back; pack texts not yet translated fall back to English */
   const date = waDate(p.id, tid), noDate = date === '____' && raw.includes('{date}');
-  const subs = { name: p.name || 'Patient', date, plan: 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week' };
+  const nm = pk ? (waFirstName(p.name) || 'Patient') : (p.name || 'Patient');
+  const subs = { name: nm, date, plan: 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week' };
   WA_SUBS = subs;
-  const text = raw.replaceAll('{name}', p.name || 'Patient').replaceAll('{date}', date).replaceAll('{plan}', 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week');
+  const text = raw.replaceAll('{name}', nm).replaceAll('{date}', date).replaceAll('{plan}', 'twice daily × 1 week, then once daily × 1 week, then alternate days × 1 week');
   main().innerHTML = `<a class="crumb" href="#/patient/${p.id}">‹ ${esc(ptLabel(p))}</a>
   ${chips('wl', [['en', 'English'], ['hi', 'हिन्दी'], ['te', 'తెలుగు']], lang)}
-  <div class="chips scroll">${WA_TEMPLATES.map(t => `<a class="chip${t.id === tid ? ' on' : ''}" href="#/wa/${p.id}?t=${t.id}&l=${lang}">${t.title}</a>`).join('')}</div>
+  <div class="chips scroll">${pk ? TL.map(t => `<a class="chip${t.id === tid ? ' on' : ''}" href="#/wa/${esc(p.id)}?t=${esc(encodeURIComponent(t.id))}&amp;l=${lang}">${esc(t.title)}</a>`).join('') : WA_TEMPLATES.map(t => `<a class="chip${t.id === tid ? ' on' : ''}" href="#/wa/${p.id}?t=${t.id}&l=${lang}">${t.title}</a>`).join('')}</div>
   <div class="form card"><label>Phone<input id="wa_ph" type="tel" value="${esc(p.phone || '')}" placeholder="10-digit mobile"></label>
   <label>Message (edit freely)<textarea id="wa_txt" rows="12">${esc(text)}</textarea></label>
+  ${pk ? `<p class="small muted" id="wa_privnote">First name only. A message on a shared phone can reveal a pregnancy or illness: remove the name if the phone may not be the patient's own.</p><div class="btnrow"><button type="button" class="btn sm ghost" id="wa_noname" data-act="wanoname">Remove name</button></div>` : ''}
   ${noDate ? `<p class="warn small" id="wa_nodate">No upcoming ${esc((WA_DATE[tid] || ['Review visit'])[0])} reminder for this patient, so the date is blank. Fill in ____ before sending.</p>` : ''}
   <label class="row small"><input type="checkbox" id="wa_savetpl"> Save my edits as the default for this template & language</label>
   <div class="actions"><button class="btn ghost" data-act="wacopy">Copy</button><button class="btn wa" data-act="wasend">Open in WhatsApp</button></div>
   <p class="small muted">Opens a chat via wa.me — the number is not saved to your contacts.</p></div>`;
   $('[data-group="wl"]').addEventListener('click', () => setTimeout(() => go(`#/wa/${p.id}?t=${tid}&l=${getChips('wl')}`)));
 }
+ACT.wanoname = () => {
+  const t = $('#wa_txt'), n = WA_SUBS.name; if (!t || !n || n === 'Patient') return;
+  const q = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  t.value = t.value.replace(new RegExp('Dear\\s+' + q + '\\s*,', 'g'), 'Hello,').replace(new RegExp('(^|[^\\p{L}])' + q + '(?![\\p{L}])', 'gu'), '$1');
+  toast('Name removed');
+};
+/* A saved default template must never keep the patient's name: the full name and each part of it (2+ letters) become {name}. */
+function waNameOut(text, p) {
+  const full = String((p && p.name) || '').trim(); if (!full) return text;
+  const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), parts = [full, ...full.split(/[\s.\-'’]+/).filter(w => [...w].length >= 2)].sort((a, b) => b.length - a.length);
+  let out = text; for (const w of [...new Set(parts)]) out = out.replace(new RegExp('(^|[^\\p{L}\\p{N}])' + q(w) + '(?![\\p{L}\\p{N}])', 'giu'), '$1{name}');
+  return out.replace(/\{name\}(\s+\{name\})+/g, '{name}');
+}
 ACT.wacopy = () => { navigator.clipboard?.writeText(val('wa_txt')).then(() => toast('Copied')); };
 ACT.wasend = () => {
   let ph = val('wa_ph').replace(/\D/g, ''); if (ph.length === 11 && ph[0] === '0') ph = ph.slice(1); if (ph.length === 10) ph = '91' + ph;
   if (ph.length < 11) return toast('Enter a valid phone number');
-  if ($('#wa_savetpl').checked) { const tid = ROUTE.q.t || 'biopsy', l = ROUTE.q.l || D.settings.lang || 'en'; let raw = val('wa_txt'); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); raw = raw.replaceAll('____', '{date}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
+  if ($('#wa_savetpl').checked) { const tid = WA_TID, l = ROUTE.q.l || D.settings.lang || 'en'; let raw = waNameOut(val('wa_txt'), P(ROUTE.id)); for (const k of ['plan', 'date', 'name']) if (WA_SUBS[k] && WA_SUBS[k] !== '____') raw = raw.split(WA_SUBS[k]).join('{' + k + '}'); raw = raw.replaceAll('____', '{date}'); (D.templates[tid] = D.templates[tid] || {})[l] = raw; }
   const p = P(ROUTE.id); if (p && !p.phone) p.phone = val('wa_ph'); Store.save();
   window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(val('wa_txt')), '_blank');
 };

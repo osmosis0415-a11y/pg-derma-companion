@@ -136,4 +136,35 @@ function nmcCSV(db, ctx) {
   return csvText(rows);
 }
 
-if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, nmcLocalDate, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV };
+/* ---------- Logbook Excel / PDF export (views2.js logxlsx / logpdf) ----------
+   UHIDs are left out unless the resident ticks "Include UHIDs" for that one export (never saved as a default).
+   Confidential procedures NEVER carry UHID, patient name, indication or free-text notes, even when UHIDs are asked for:
+   - MTP Act 1971 s.5A (as amended 2021): the name and particulars of a woman whose pregnancy has been terminated
+     must not be revealed except to a person authorised by law;
+   - DPDP Act 2023: data minimisation; family-planning procedures (sterilisation, IUCD, vasectomy...) are treated the same way.
+   Matched by procedure name (case-insensitive) or by the pack's 'Family planning' category. Errs on the side of withholding. */
+const LOG_CONFIDENTIAL_RE = /\bMTPs?\b(?!\s*joints?\b)|termination of pregnancy|\btermination\b|abortion|\bMVA\b|manual vacuum aspiration|vacuum aspiration|electric vacuum|\bEVA\b|dilatation (and|&) evacuation|\bD\s*(&|and|\/)\s*[CE]\b|steril[iy][sz]ation|tubectomy|tubal ligation|minilap|recanali[sz]ation|\b(PP|PA)?IUCDs?\b|\bIUDs?\b|copper[\s-]?T(?![a-z])|\bCu\s?-?\s?T(?![a-z]|-?\s?down)|vasectomy|\bNSV\b|contracepti|\bM\.?\s?T\.?\s?P\b\.?(?!\s*joints?\b)|medical termination|suction\s*(and|&|\/)?\s*evacuation|\bS\s*(&|\/)\s*E\b|\bERPC\b|retained products|hysterotomy|\bMMA\b|dilatation (and|&) curettage|check curettage|\bLTL\b|\bTL\b|pomeroy|falope|\bDMPA\b|injectable contracept|contraceptive implant|implanon|nexplanon|\bAntara\b|mifepristone|misoprostol|\bIUS\b|mirena|\bLNG\b|tubal occlusion|ethacridine|\bRPOC\b|abort|multiload|centchroman|ormeloxifene|\bOCPs?\b/i;
+/* Indication / notes typed by the resident can name the procedure even when the procedure name does not: same pattern.
+   Narrowed against known false positives: "MTP joint" (metatarsophalangeal), "sterile" (only sterilisation), "cut-down". */
+const LOG_CONFIDENTIAL_TEXT_RE = LOG_CONFIDENTIAL_RE;
+const LOG_CONFIDENTIAL_CATS = ['family planning'];
+const logConfidential = e => !!e && (LOG_CONFIDENTIAL_RE.test(String(e.proc || '')) || LOG_CONFIDENTIAL_CATS.includes(String(e.cat || '').trim().toLowerCase())
+  || LOG_CONFIDENTIAL_TEXT_RE.test(String(e.indication || '')) || LOG_CONFIDENTIAL_TEXT_RE.test(String(e.notes || '')));
+const LOG_WITHHELD = 'Withheld (confidential procedure)';
+/* Patient fields of one entry for an export: { uhid, indication, notes }. uhidOf(pid) -> UHID string. */
+function logExportCells(e, uhidOf, includeUhid) {
+  if (logConfidential(e)) return { uhid: '', indication: LOG_WITHHELD, notes: '' };
+  return { uhid: includeUhid && e.pid && uhidOf ? String(uhidOf(e.pid) || '') : '', indication: e.indication || '', notes: e.notes || '' };
+}
+/* Excel rows: the UHID column is only present when includeUhid is true. */
+function logExportRows(entries, uhidOf, includeUhid) {
+  const inc = includeUhid === true;
+  const rows = [['S.No', 'Date', 'Residency year', 'Procedure', 'Category', 'Role', ...(inc ? ['Patient UHID'] : []), 'Indication / diagnosis', 'Site', 'Supervisor', 'Notes', 'Faculty signature']];
+  (entries || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).forEach((l, i) => {
+    const c = logExportCells(l, uhidOf, inc);
+    rows.push([i + 1, l.date, l.year, l.proc, l.cat, l.role, ...(inc ? [c.uhid] : []), c.indication, l.site || '', l.supervisor || '', c.notes, '']);
+  });
+  return rows;
+}
+
+if (typeof module !== 'undefined') module.exports = { NMC_EMPTY, nmcData, nmcDay, nmcLocalDate, weekStartOf, nmcMonthOk, logbookWeeks, signWeek, reopenSignoff, signoffError, attendanceSummary, csvCell, nmcSections, nmcCSV, LOG_CONFIDENTIAL_RE, LOG_CONFIDENTIAL_TEXT_RE, logConfidential, logExportCells, logExportRows };
