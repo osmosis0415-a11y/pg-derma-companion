@@ -4,11 +4,23 @@
    Only a tiny summary (streak, last study day, reminder time) is written to Firestore study/{uid}, so the
    reminder bot knows whom to nudge. */
 const STUDY_TYPES = { mcq: 'MCQ', card: 'Flashcard', spot: 'Spot diagnosis', pearl: 'One-liner' };
+studyMetaApply(STUDY_BANK); studyMetaApply(QBANK_MD);
 const Study = {
   sess: null,
   st() {
-    if (!D.study) D.study = { goal: 10, streak: 0, best: 0, last: '', start: today(), done: {}, ans: {}, srs: {}, seen: {}, saved: {}, remind: { on: false, hour: 20 } };
+    if (!D.study) D.study = { goal: 10, streak: 0, best: 0, last: '', start: today(), done: {}, ans: {}, srs: {}, seen: {}, saved: {}, remind: { on: false, hour: 20 }, v: 2 };
+    if (!(D.study.v >= 2)) this.upgrade(D.study);
     return D.study;
+  },
+  /* v2 (Dec 2026): MCQs and spot diagnoses joined the review schedule. Questions answered before that get a first review
+     date spread over two weeks, so nobody opens the app to a hundred reviews at once. Never touches an existing schedule. */
+  upgrade(s) {
+    for (const k of ['ans', 'srs', 'seen', 'saved', 'done']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+    for (const id of Object.keys(s.ans)) {
+      if (s.srs[id]) continue; let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      s.srs[id] = s.ans[id] === 0 ? { n: 0, iv: 0, ef: 2.5, m: 2, due: addDays(today(), h % 7) } : { n: 1, iv: 1, ef: 2.5, due: addDays(today(), 1 + h % 14) };
+    }
+    s.v = 2;
   },
   all() {
     const ids = new Set(), out = [];
@@ -17,9 +29,14 @@ const Study = {
   },
   byId(id) { return this.all().find(x => x.id === id); },
   doneToday() { return this.st().done[today()] || 0; },
-  dueCards() { const s = this.st(), t = today(); return this.all().filter(x => x.t === 'card' && s.srs[x.id] && s.srs[x.id].due <= t); },
+  /* everything the resident has to recall; one-liners are only read, so they are never scheduled or counted */
+  recall: x => x.t === 'mcq' || x.t === 'card' || x.t === 'spot',
+  dueItems(type) { const s = this.st(), t = today(); return this.all().filter(x => this.recall(x) && (!type || x.t === type) && s.srs[x.id] && s.srs[x.id].due <= t).sort((a, b) => s.srs[a.id].due.localeCompare(s.srs[b.id].due)); },
+  dueCards() { return this.dueItems('card'); },
   fresh(type) { const s = this.st(); return this.all().filter(x => x.t === type && !s.seen[x.id]); },
-  wrong() { const s = this.st(); return this.all().filter(x => x.t === 'mcq' && s.ans[x.id] === 0); },
+  /* A missed MCQ or spot stays in Mistakes until it is right on two later days. It is hidden for the rest of a day once it is right. */
+  isWrong(x) { if (x.t !== 'mcq' && x.t !== 'spot') return false; const s = this.st(), c = s.srs[x.id]; return s.ans[x.id] === 0 || !!(c && c.m > 0 && c.ok !== today()); },
+  wrong() { return this.all().filter(x => this.isWrong(x)); },
   /* streak is "alive" if the goal was met today or yesterday */
   streakNow() { const s = this.st(); return (s.last === today() || s.last === addDays(today(), -1)) ? s.streak : 0; },
 
@@ -27,19 +44,21 @@ const Study = {
   pick(arr, n) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); },
   dailySet() {
     const s = this.st(), goal = Math.max(5, s.goal || 10), out = [], add = arr => { for (const x of arr) if (out.length < goal && !out.includes(x)) out.push(x); };
-    add(this.dueCards().slice(0, Math.ceil(goal * 0.3)));
+    const due = this.dueItems(), ready = this.all().filter(x => this.recall(x) && x.t !== 'card');
+    add(due.slice(0, Math.ceil(goal * 0.5)));
     add(this.pick(this.fresh('mcq'), Math.ceil(goal * 0.3)));
     add(this.pick(this.fresh('spot'), 1));
     add(this.pick(this.fresh('card'), Math.ceil(goal * 0.2)));
-    add(this.pick(this.fresh('pearl'), goal));
-    add(this.pick(this.wrong(), goal));
-    add(this.pick(this.all().filter(x => x.t !== 'card'), goal));
-    return this.pick(out, out.length).sort((a, b) => (a.t === 'pearl') - (b.t === 'pearl'));
+    add(this.pick(this.wrong(), goal)); add(due);
+    add(this.pick(ready.filter(x => !s.seen[x.id]), goal)); add(this.pick(ready, goal));
+    return this.pick(out, out.length).concat(this.pick(this.fresh('pearl'), 2));   /* the goal is met by recall alone; two one-liners are extra */
   },
   build(mode, top) {
     const all = this.all().filter(x => !top || x.top === top);
     if (mode === 'daily') return this.dailySet();
     if (mode === 'cards') { const due = this.dueCards().filter(x => !top || x.top === top); return due.length ? due.slice(0, 30) : this.pick(all.filter(x => x.t === 'card' && !this.st().srs[x.id]), 15); }
+    if (mode === 'due') return this.dueItems().slice(0, 30);
+    if (mode === 'comp') return this.pick(this.all().filter(x => this.recall(x) && studyComp(x) === top), 99).sort((a, b) => (this.st().seen[a.id] || 0) - (this.st().seen[b.id] || 0)).slice(0, 10);
     if (mode === 'wrong') return this.pick(this.wrong(), 20);
     if (mode === 'saved') return this.all().filter(x => this.st().saved[x.id]);
     if (STUDY_TYPES[mode]) { const f = all.filter(x => x.t === mode), n = f.filter(x => !this.st().seen[x.id]); return this.pick(n.length >= 5 ? n : f, mode === 'pearl' ? 20 : 10); }
@@ -53,7 +72,7 @@ const Study = {
   },
   begin(mode, top) {
     const items = this.build(mode, top);
-    if (!items.length) { toast(mode === 'cards' ? 'No flashcards due — come back tomorrow' : mode === 'wrong' ? 'No mistakes to review' : 'Nothing here yet'); return false; }
+    if (!items.length) { toast(mode === 'cards' ? 'No flashcards due — come back tomorrow' : mode === 'due' ? 'No reviews due today' : mode === 'wrong' ? 'No mistakes to review' : 'Nothing here yet'); return false; }
     this.sess = { mode, top, items, i: 0, right: 0, answered: 0, revealed: false, pick: null };
     return true;
   },
@@ -61,8 +80,10 @@ const Study = {
   /* ---------- recording progress ---------- */
   touch(x, correct) {
     const s = this.st(), t = today();
-    s.seen[x.id] = 1; if (typeof Comm !== 'undefined') Comm.addXP(1);
-    if (x.t === 'mcq' || x.t === 'spot') s.ans[x.id] = correct ? 1 : 0;
+    s.seen[x.id] = 1;
+    if (!this.recall(x)) { Store.save(); return false; }   /* reading a one-liner earns no goal, streak or XP */
+    if (typeof Comm !== 'undefined') Comm.addXP(1);
+    if (x.t !== 'card') { this.schedule(x, correct ? 4 : 0); s.ans[x.id] = correct ? 1 : 0; }
     const before = s.done[t] || 0; s.done[t] = before + 1;
     for (const d of Object.keys(s.done)) if (d < addDays(t, -60)) delete s.done[d];
     let hit = false;
@@ -72,15 +93,37 @@ const Study = {
     }
     Store.save(); return hit;
   },
-  /* SM-2 style scheduling. q: 0 again, 3 hard, 4 good, 5 easy */
-  grade(x, q) {
-    const s = this.st(), c = s.srs[x.id] || { n: 0, iv: 0, ef: 2.5 };
+  /* SM-2 style scheduling. q: 0 again, 3 hard, 4 good, 5 easy.
+     c: n reps, iv interval (days), ef ease, due, d last answered, and for MCQs and spots: m correct days still needed
+     to leave Mistakes, ms day it was missed, ok day it was last right. */
+  schedule(x, q) {
+    const s = this.st(), t = today(), quiz = x.t !== 'card', c = s.srs[x.id] || { n: 0, iv: 0, ef: 2.5 }, early = quiz && q >= 3 && c.due > t;
+    if (quiz) {
+      if (!(c.m > 0) && s.ans[x.id] === 0) c.m = 2;
+      if (q < 3) { c.m = 2; c.ms = t; }
+      else { if (c.m > 0 && c.ms !== t && c.ok !== t && --c.m === 0) { delete c.m; delete c.ms; } c.ok = t; }
+    }
+    c.d = t; s.srs[x.id] = c;
+    if (early) return c;   /* right again before the review date: repeating it the same day must not stretch the interval */
     if (q < 3) { c.n = 0; c.iv = 1; }
     else { c.n += 1; c.iv = c.n === 1 ? 1 : c.n === 2 ? (q === 5 ? 4 : 3) : Math.round(c.iv * c.ef * (q === 3 ? 0.8 : q === 5 ? 1.3 : 1)); }
     c.ef = Math.max(1.3, c.ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-    c.iv = Math.min(c.iv, 365); c.due = addDays(today(), q < 3 ? 0 : c.iv); s.srs[x.id] = c;
-    return this.touch(x, q >= 3);
+    c.iv = Math.min(c.iv, 365); c.due = addDays(t, q < 3 && !quiz ? 0 : c.iv);   /* a missed question returns tomorrow, a flashcard later today */
+    return c;
   },
+  grade(x, q) { if (x.t === 'card') this.schedule(x, q); return this.touch(x, q >= 3); },
+
+  /* ---------- what a card shows after the answer: objective, source, syllabus link, next review ---------- */
+  compText(id) { const c = COMPETENCIES.derma.find(y => y.id === id); return c ? c.text : ''; },
+  next(x) { const c = this.st().srs[x.id]; return c && c.due ? `<small class="snext">Next review: ${c.due <= today() ? 'today' : c.due === addDays(today(), 1) ? 'tomorrow' : fmt(c.due)}</small>` : ''; },
+  foot(x, next) {
+    const ct = this.compText(studyComp(x)), im = this.img(x);
+    return `<div class="sfoot">${x.lo ? `<p class="slo">You should now be able to ${esc(x.lo)}.</p>` : ''}${x.r ? `<small>${x.rs ? 'Suggested reading' : 'Reference'}: ${esc(x.r)}</small>` : ''}${ct ? `<small>NMC syllabus: ${esc(ct)}</small>` : ''}${im ? this.credit(im) : ''}${next ? this.next(x) : ''}</div>`;
+  },
+  /* ---------- photo for a spot diagnosis (only after the admin has approved it) ---------- */
+  img(x) { return x.t === 'spot' && typeof QB !== 'undefined' ? SPOT_IMGS.find(p => p.sid === x.id && QB.state(p) === 'ok') : null; },
+  credit(p) { return `<small>Photo: ${esc(p.by)}, ${LIC[p.lic] ? `<a class="link" href="${LIC[p.lic]}" target="_blank" rel="noopener">${esc(p.lic)}</a>` : esc(p.lic)}, via <a class="link" href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></small>`; },
+  photo(p) { return p ? `<img class="spotimg" src="${esc(p.url)}" alt="${esc(p.alt)}" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; },
 
   /* ---------- cloud: approved content in, tiny streak summary out ---------- */
   async pull() {
@@ -90,7 +133,7 @@ const Study = {
       const f = Cloud.f, snap = await f.getDocs(f.query(f.collection(Cloud.db, 'content'), f.where('status', '==', 'live')));
       const items = snap.docs.map(d => Object.assign({}, d.data(), { id: 'x_' + d.id })).filter(x => STUDY_TYPES[x.t]);
       const clean = items.map(x => { const o = { id: x.id, t: x.t, top: String(x.top || 'General').slice(0, 40), src: 'bot' };
-        for (const k of ['q', 'x', 'r', 'f', 'b', 'v', 'dx', 'p']) if (x[k] != null) o[k] = String(x[k]).slice(0, 2000);
+        for (const k of ['q', 'x', 'r', 'f', 'b', 'v', 'dx', 'p', 'lo']) if (x[k] != null) o[k] = String(x[k]).slice(0, 2000);
         if (x.t === 'mcq') { o.o = (x.o || []).map(String).slice(0, 6); o.a = +x.a || 0; }
         return o; }).filter(o => o.t !== 'mcq' || (o.q && o.o.length >= 2 && o.a < o.o.length));
       const was = (D.studyCloud || []).length; D.studyCloud = clean; Store.save();
@@ -107,7 +150,8 @@ const Study = {
 
 /* ---------- Study hub ---------- */
 function vStudy() {
-  const s = Study.st(), n = Study.doneToday(), goal = s.goal, streak = Study.streakNow(), due = Study.dueCards().length;
+  if (ROUTE.q.v === 'syllabus') return vSyllabus();
+  const s = Study.st(), n = Study.doneToday(), goal = s.goal, streak = Study.streakNow(), due = Study.dueCards().length, dueAll = Study.dueItems().length;
   const all = Study.all(), cnt = t => all.filter(x => x.t === t).length, seenN = all.filter(x => s.seen[x.id]).length;
   const pc = Math.min(100, Math.round(n / goal * 100)), wrong = Study.wrong().length, saved = Object.keys(s.saved).length;
   const tops = [...new Set(all.map(x => x.top))].sort();
@@ -118,7 +162,7 @@ function vStudy() {
     <div class="sk-top"><div class="flame${streak ? ' on' : ''}">${ic('flame')}<b>${streak}</b></div><div><h2>${streak ? streak + '-day streak' : 'Start a streak today'}</h2><p class="small muted">${n >= goal ? 'Today\'s goal done. See you tomorrow!' : `${goal - n} more to keep it going`} · best ${s.best || 0}</p></div></div>
     <div class="wk">${week.map(w => `<span class="${w.ok ? 'ok' : w.some ? 'some' : ''}${w.d === today() ? ' td' : ''}"><i></i>${'SMTWTFS'[new Date(w.d).getDay()]}</span>`).join('')}</div>
     <div class="bar big"><i style="width:${pc}%" class="${pc >= 100 ? 'ok' : ''}"></i></div><p class="small muted" style="margin:6px 0 12px">${n} / ${goal} today</p>
-    <button class="btn wide" data-act="studygo" data-m="daily">${n >= goal ? 'Do a bonus set' : n ? 'Continue today\'s set' : 'Start today\'s set'}</button></section>
+    <button class="btn wide" data-act="studygo" data-m="daily">${n >= goal ? 'Do a bonus set' : n ? 'Continue today\'s set' : 'Start today\'s set'}</button>${dueAll ? `<button class="btn ghost wide" style="margin-top:8px" data-act="studygo" data-m="due">Review ${dueAll} due today</button>` : ''}</section>
   ${typeof Mentor !== 'undefined' ? `<a class="card studyhome" href="#/mentor">${ic('grad')}<span class="sh"><b>Study mentor</b><small class="muted">${s.mentor && s.mentor.plan && s.mentor.plan.d === today() ? `${s.mentor.plan.tasks.filter(t => Mentor.isDone(t)).length} of ${s.mentor.plan.tasks.length} tasks done today` : 'Your weak topics and a plan for today'}</small></span>›</a>` : ''}
   <div class="modes">
     <a data-act="studygo" data-m="cards">${ic('cards')}<b>Flashcards</b><small>${due ? due + ' due now' : cnt('card') + ' cards'}</small></a>
@@ -129,10 +173,20 @@ function vStudy() {
     <a data-act="studygo" data-m="saved">${ic('heart')}<b>Saved</b><small>${saved} items</small></a>
   </div>
   <section class="card"><div class="row between"><h3>Topics</h3><small class="muted">${seenN}/${all.length} seen</small></div>
-    <div class="topics">${tops.map((t, ti) => { const it = all.filter(x => x.top === t), sn = it.filter(x => s.seen[x.id]).length; return `<a data-act="studygo" data-m="topic" data-top="${esc(t)}"${ti >= 6 ? ' class="tmore" hidden' : ''}><span>${esc(t)}</span><small>${sn}/${it.length}</small><span class="bar"><i style="width:${Math.round(sn / it.length * 100)}%"></i></span></a>`; }).join('')}</div>${tops.length > 6 ? `<button class="btn sm ghost wide" data-act="topicsall">All ${tops.length} topics</button>` : ''}</section>
+    <div class="topics">${tops.map((t, ti) => { const it = all.filter(x => x.top === t), sn = it.filter(x => s.seen[x.id]).length; return `<a data-act="studygo" data-m="topic" data-top="${esc(t)}"${ti >= 6 ? ' class="tmore" hidden' : ''}><span>${esc(t)}</span><small>${sn}/${it.length}</small><span class="bar"><i style="width:${Math.round(sn / it.length * 100)}%"></i></span></a>`; }).join('')}</div>${tops.length > 6 ? `<button class="btn sm ghost wide" data-act="topicsall">All ${tops.length} topics</button>` : ''}<a class="btn sm ghost wide" style="margin-top:8px" href="#/study?v=syllabus">NMC syllabus coverage</a></section>
   ${!(s.remind && s.remind.on) ? `<a class="card hint" href="#/study-set">${ic('bell')} <span><b>Set a daily reminder</b><small class="muted"> so the streak doesn't slip</small></span></a>` : ''}
   <p class="small muted center">Content reviewed from standard texts (Rook, Fitzpatrick, IADVL). New items arrive after admin review. Always verify before clinical use.</p>`;
   Study.pull();
+}
+/* ---------- NMC syllabus coverage: which competencies the study items cover, and which have none ---------- */
+function vSyllabus() {
+  const s = Study.st(), all = Study.all().filter(Study.recall), th = QB.theory(), rows = COMPETENCIES.derma.filter(c => c.domain === 'cognitive' || Object.values(COMP_TOPIC).concat(Object.values(COMP_ITEM)).includes(c.id))
+    .map(c => { const it = all.filter(x => studyComp(x) === c.id); return { c, n: it.length, sn: it.filter(x => s.ans[x.id] !== undefined || s.srs[x.id]).length, t: th.filter(x => studyComp(x) === c.id).length }; });
+  const have = rows.filter(r => r.n || r.t), none = rows.filter(r => !r.n && !r.t);
+  setTitle('NMC syllabus', true);
+  main().innerHTML = `<section class="card"><h3>Covered by study items</h3><p class="small muted">Tap one to practise 10 items from it.</p><div class="topics">${have.map(r => { const th = r.t ? `${r.t} theory` : ''; return r.n ? `<a data-act="studygo" data-m="comp" data-top="${r.c.id}"><span>${esc(r.c.text)}</span><small>${r.sn}/${r.n}${th ? ' · ' + th : ''}</small><span class="bar"><i style="width:${Math.round(r.sn / r.n * 100)}%"></i></span></a>` : `<a href="#/theory"><span>${esc(r.c.text)}</span><small>${th}</small></a>`; }).join('')}</div></section>
+  ${none.length ? `<section class="card"><h3>No study items yet</h3><ul class="small">${none.map(r => `<li>${esc(r.c.text)}</li>`).join('')}</ul></section>` : ''}
+  <p class="small muted center">Competency wording still has to be checked against the official NMC curriculum.</p>`;
 }
 ACT.studygo = el => { if (Study.begin(el.dataset.m, el.dataset.top)) go('#/study-run'); };
 
@@ -147,17 +201,17 @@ function vStudyRun() {
   let body = '';
   if (x.t === 'mcq') {
     body = `<h2 class="qq">${esc(x.q)}</h2><div class="opts">${x.o.map((o, i) => { let c = ''; if (S.revealed) c = i === x.a ? ' right' : i === S.pick ? ' wrong' : ' dim'; return `<button class="opt${c}" data-act="studyans" data-i="${i}" ${S.revealed ? 'disabled' : ''}><b>${'ABCDEF'[i]}</b>${S.revealed && x.w && x.w[i] ? `<span>${esc(o)}<small>${esc(x.w[i])}</small></span>` : esc(o)}</button>`; }).join('')}</div>
-      ${S.revealed ? `<div class="expl ${S.pick === x.a ? 'ok' : 'no'}"><b>${S.pick === x.a ? 'Correct' : 'Answer: ' + 'ABCDEF'[x.a]}</b><p>${esc(x.x || '')}</p>${x.r ? `<small>${esc(x.r)}</small>` : ''}</div><button class="btn wide" data-act="studynext">Next</button>` : ''}`;
+      ${S.revealed ? `<div class="expl ${S.pick === x.a ? 'ok' : 'no'}"><b>${S.pick === x.a ? 'Correct' : 'Answer: ' + 'ABCDEF'[x.a]}</b><p>${esc(x.x || '')}</p>${Study.foot(x, true)}</div><button class="btn wide" data-act="studynext">Next</button>` : ''}`;
   } else if (x.t === 'card') {
-    body = `<div class="flash${S.revealed ? ' back' : ''}"><h2>${esc(x.f)}</h2>${S.revealed ? `<hr><p class="pre">${esc(x.b)}</p>` : ''}</div>
+    body = `<div class="flash${S.revealed ? ' back' : ''}"><h2>${esc(x.f)}</h2>${S.revealed ? `<hr><p class="pre">${esc(x.b)}</p>${Study.foot(x)}` : ''}</div>
       ${S.revealed ? `<p class="small muted center">How well did you know it?</p><div class="grades"><button class="btn ghost" data-act="studygrade" data-q="0">Again<small>today</small></button><button class="btn ghost" data-act="studygrade" data-q="3">Hard</button><button class="btn ghost" data-act="studygrade" data-q="4">Good</button><button class="btn ghost" data-act="studygrade" data-q="5">Easy</button></div>`
         : `<button class="btn wide" data-act="studyreveal">Show answer</button>`}`;
   } else if (x.t === 'spot') {
-    body = `<div class="flash spot"><small class="muted">Clinical vignette</small><h2>${esc(x.v)}</h2></div>
-      ${S.revealed ? `<div class="expl"><b>${esc(x.dx)}</b><p>${esc(x.x || '')}</p></div><div class="grades two"><button class="btn ghost" data-act="studyspot" data-ok="0">I missed it</button><button class="btn" data-act="studyspot" data-ok="1">I got it</button></div>`
+    body = `<div class="flash spot">${Study.photo(Study.img(x))}<small class="muted">Clinical vignette${Study.img(x) && !S.revealed ? '. Photo credit is shown with the answer.' : ''}</small><h2>${esc(x.v)}</h2></div>
+      ${S.revealed ? `<div class="expl"><b>${esc(x.dx)}</b><p>${esc(x.x || '')}</p>${Study.foot(x)}</div><div class="grades two"><button class="btn ghost" data-act="studyspot" data-ok="0">I missed it</button><button class="btn" data-act="studyspot" data-ok="1">I got it</button></div>`
         : `<input id="spotguess" placeholder="Your diagnosis (optional)" autocomplete="off"><button class="btn wide" data-act="studyreveal">Reveal diagnosis</button>`}`;
   } else {
-    body = `<div class="flash pearl">${ic('bolt')}<h2>${esc(x.p)}</h2></div><button class="btn wide" data-act="studynext">Got it</button>`;
+    body = `<div class="flash pearl">${ic('bolt')}<h2>${esc(x.p)}</h2>${Study.foot(x)}</div><button class="btn wide" data-act="studynext">Got it</button>`;
   }
   main().innerHTML = prog + tag + body + `<button class="link small center endsess" data-act="studyquit">End session</button>`;
   if (S.guess && $('#spotguess')) $('#spotguess').value = S.guess;
@@ -196,7 +250,7 @@ function vStudySet() {
   setTitle('Study settings', true);
   const hours = []; for (let h = 5; h <= 23; h++) hours.push(h);
   const hl = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
-  main().innerHTML = `<div class="card form"><h3>Daily goal</h3><p class="small muted">Items per day to keep your streak.</p>
+  main().innerHTML = `<div class="card form"><h3>Daily goal</h3><p class="small muted">MCQs, flashcards and spot diagnoses to answer each day to keep your streak. One-liners do not count.</p>
     ${chips('sgoal', [['5', '5 · light'], ['10', '10 · steady'], ['20', '20 · serious'], ['30', '30 · exam mode']], String(s.goal))}</div>
   <div class="card form"><h3>Daily reminder</h3>
     <label class="row"><input type="checkbox" id="sr_on" ${r.on ? 'checked' : ''}> <span>Email me if I haven't studied by</span></label>
@@ -225,9 +279,9 @@ const Feed = {
     if (typeof Rank !== 'undefined') return this.nextRanked(k);
     const s = Study.st(), all = Study.all(), out = [], used = new Set(this.recent.slice(-60));
     const pool = t => all.filter(x => x.t === t && !used.has(x.id));
-    const due = Study.dueCards().filter(x => !used.has(x.id));
+    const due = Study.dueItems().filter(x => !used.has(x.id)), dc = due.filter(x => x.t === 'card');
     const freshFirst = arr => { const f = arr.filter(x => !s.seen[x.id]); return Study.pick(f.length ? f : arr, arr.length); };
-    const bags = { pearl: freshFirst(pool('pearl')), mcq: freshFirst(pool('mcq')), card: due.concat(freshFirst(pool('card').filter(x => !due.includes(x)))), spot: freshFirst(pool('spot')) };
+    const bags = { pearl: freshFirst(pool('pearl')), mcq: freshFirst(pool('mcq')), card: dc.concat(freshFirst(pool('card').filter(x => !dc.includes(x)))), spot: freshFirst(pool('spot')) };
     const weights = [['pearl', 4], ['mcq', 3], ['card', 2], ['spot', 1]];
     for (let i = 0; i < k; i++) {
       let r = Math.random() * 10, t = 'pearl'; for (const [ty, w] of weights) { if ((r -= w) < 0) { t = ty; break; } }
@@ -240,7 +294,7 @@ const Feed = {
      plus a peer case from the community every few cards (unseen, highest "for you" score). */
   nextRanked(k) {
     const used = new Set(this.recent.slice(-80)), all = Study.all().filter(x => !used.has(x.id)), weak = Rank.weak(), now = Date.now(), tw = Rank.typeWeights();
-    const due = Study.dueCards().filter(x => !used.has(x.id));
+    const due = Study.dueItems().filter(x => !used.has(x.id));
     const scored = all.map(x => [x, Rank.itemScore(x, weak, now) * (tw[x.t] || 1)]).sort((a, b) => b[1] - a[1]).map(a => a[0]);
     if (this.startId) { const f = Study.byId(this.startId); this.startId = null; if (f) scored.unshift(f); }
     const peers = typeof Comm !== 'undefined' ? Rank.rankPosts(Comm.posts.filter(p => !Rank.aff().seenP[p.id] && !used.has('post:' + p.id))) : [];
@@ -261,10 +315,10 @@ const Feed = {
       <div class="frail"><button data-flike="${p.id}" class="${Comm.liked[p.id] ? 'on' : ''}" aria-label="Like">${ic(Comm.liked[p.id] ? 'heartfill' : 'heart')}<small>${p.likes || 0}</small></button></div><i class="fburst">${ic('heartfill')}</i></section>`; }
     const s = Study.st(), sv = !!s.saved[x.id];
     let body = '';
-    if (x.t === 'mcq') body = `<h2>${esc(x.q)}</h2><div class="fopts">${x.o.map((o, j) => `<button class="fopt" data-fa="${j}"><b>${'ABCDEF'[j]}</b>${esc(o)}</button>`).join('')}</div><div class="fexp" hidden><p>${esc(x.x || '')}</p>${x.r ? `<small>${esc(x.r)}</small>` : ''}</div>`;
-    else if (x.t === 'card') body = `<h2>${esc(x.f)}</h2><div class="fback" hidden><p class="pre">${esc(x.b)}</p><div class="fgr"><button data-fg="0">Again</button><button data-fg="3">Hard</button><button data-fg="4">Good</button><button data-fg="5">Easy</button></div></div><button class="ftap" data-flip="1">Tap to reveal</button>`;
-    else if (x.t === 'spot') body = `<small class="fk">What's the diagnosis?</small><h2 class="fv">${esc(x.v)}</h2><div class="fback" hidden><h3>${esc(x.dx)}</h3><p>${esc(x.x || '')}</p><div class="fgr two"><button data-fs="0">I missed it</button><button data-fs="1">I got it</button></div></div><button class="ftap" data-flip="1">Reveal diagnosis</button>`;
-    else body = `<div class="fbolt">${ic('bolt')}</div><h2 class="fpearl">${esc(x.p)}</h2>`;
+    if (x.t === 'mcq') body = `<h2>${esc(x.q)}</h2><div class="fopts">${x.o.map((o, j) => `<button class="fopt" data-fa="${j}"><b>${'ABCDEF'[j]}</b>${esc(o)}</button>`).join('')}</div><div class="fexp" hidden><p>${esc(x.x || '')}</p></div>`;
+    else if (x.t === 'card') body = `<h2>${esc(x.f)}</h2><div class="fback" hidden><p class="pre">${esc(x.b)}</p><div class="fgr"><button data-fg="0">Again</button><button data-fg="3">Hard</button><button data-fg="4">Good</button><button data-fg="5">Easy</button></div>${Study.foot(x)}</div><button class="ftap" data-flip="1">Tap to reveal</button>`;
+    else if (x.t === 'spot') body = `${Study.photo(Study.img(x))}<small class="fk">What's the diagnosis?</small><h2 class="fv">${esc(x.v)}</h2><div class="fback" hidden><h3>${esc(x.dx)}</h3><p>${esc(x.x || '')}</p><div class="fgr two"><button data-fs="0">I missed it</button><button data-fs="1">I got it</button></div>${Study.foot(x)}</div><button class="ftap" data-flip="1">Reveal diagnosis</button>`;
+    else body = `<div class="fbolt">${ic('bolt')}</div><h2 class="fpearl">${esc(x.p)}</h2>${x.r ? `<div class="sfoot"><small>${x.rs ? 'Suggested reading' : 'Reference'}: ${esc(x.r)}</small></div>` : ''}`;
     return `<section class="fcard ${FEED_TINT[x.t]}" data-i="${i}" data-id="${esc(x.id)}">
       <div class="ftop"><span>${STUDY_TYPES[x.t]}</span><span>${esc(x.top)}</span>${x.src === 'bot' ? '<span>New</span>' : ''}${!s.seen[x.id] ? '<span class="fnew">First time</span>' : ''}</div>
       <div class="fbody">${body}</div>
@@ -331,11 +385,11 @@ const Feed = {
       c.querySelectorAll('.fopt').forEach((o, k) => { o.disabled = true; o.classList.add(k === x.a ? 'right' : k === j ? 'wrong' : 'dim'); });
       const ex = c.querySelector('.fexp'); ex.hidden = false; ex.classList.add(ok ? 'ok' : 'no'); ex.insertAdjacentHTML('afterbegin', `<b>${ok ? 'Correct' : 'Answer: ' + 'ABCDEF'[x.a]}</b>`);
       try { navigator.vibrate && navigator.vibrate(ok ? 20 : [30, 40, 30]); } catch (er) {}
-      return this.count(x, ok);
+      this.count(x, ok); ex.insertAdjacentHTML('beforeend', Study.foot(x, true)); return;
     }
-    if (b.dataset.flip) { c.querySelector('.fback').hidden = false; b.remove(); return; }
+    if (b.dataset.flip) { c.querySelector('.fback').hidden = false; c.classList.add('shown'); b.remove(); return; }
     if (b.dataset.fg != null && !c.dataset.counted) { c.dataset.counted = 1; const q = +b.dataset.fg, hit = Study.grade(x, q); this.n++; if (hit) studyCelebrate(); this.stat(); c.querySelector('.fgr').innerHTML = `<small>Next review: ${q < 3 ? 'later today' : fmt(Study.st().srs[x.id].due)}</small>`; return; }
-    if (b.dataset.fs != null && !c.dataset.counted) { c.dataset.counted = 1; const ok = b.dataset.fs === '1'; this.answered++; if (ok) this.right++; c.querySelector('.fgr').innerHTML = `<small>${ok ? 'Nice.' : 'Saved to review.'}</small>`; if (!ok) Study.st().saved[x.id] = 1; return this.count(x, ok); }
+    if (b.dataset.fs != null && !c.dataset.counted) { c.dataset.counted = 1; const ok = b.dataset.fs === '1'; this.answered++; if (ok) this.right++; this.count(x, ok); c.querySelector('.fgr').innerHTML = (ok ? '' : '<small>Added to Mistakes.</small> ') + Study.next(x); return; }
   }
 };
 function vFeed() { setTitle('Feed', true); main().innerHTML = ''; Feed.open(); }

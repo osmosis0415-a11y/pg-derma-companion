@@ -28,7 +28,7 @@ const Mentor = {
   plan(fresh) {
     const m = this.st(); if (!fresh && m.plan && m.plan.d === today()) return m.plan.tasks;
     const rows = this.rows(), weak = mentorWeak(rows, m.lastWeak), all = QB.all();
-    m.plan = { d: today(), tasks: mentorPlan({ goal: Study.st().goal, total: all.length, tried: rows.reduce((a, r) => a + r.done, 0), wrong: Study.wrong().length, weak, next: mentorNext(rows, weak && weak.top), due: Study.dueCards().length, theory: this.theoryPick() }) };
+    m.plan = { d: today(), tasks: mentorPlan({ goal: Study.st().goal, total: all.length, tried: rows.reduce((a, r) => a + r.done, 0), wrong: Study.wrong().length, weak, next: mentorNext(rows, weak && weak.top), due: Study.dueItems().filter(x => !Study.isWrong(x)).length, theory: this.theoryPick() }) };
     if (weak) m.lastWeak = weak.top; Store.save(); return m.plan.tasks;
   },
   isDone(t) { return !!t.done || (t.k === 'theory' && (TH.st()[t.q] || {}).d === today()); },
@@ -37,6 +37,7 @@ const Mentor = {
     const s = Study.st(), all = QB.all(), pk = (a, n) => Study.pick(a, n);
     if (t.k === 'mix') { const tops = pk([...new Set(all.map(x => x.top))], 99), one = tops.map(tp => pk(all.filter(x => x.top === tp), 1)[0]), rest = pk(all.filter(x => !one.includes(x)), 99); return one.concat(rest).slice(0, t.n); }
     if (t.k === 'wrong') return pk(Study.wrong(), t.n);
+    if (t.k === 'cards') return Study.dueItems().filter(x => !Study.isWrong(x)).slice(0, t.n);
     const inTop = all.filter(x => x.top === t.top);
     if (t.k === 'new') return pk(inTop.filter(x => s.ans[x.id] === undefined), t.n);
     /* weak topic: mistakes first, then unseen, then the rest */
@@ -54,7 +55,7 @@ const Mentor = {
     return w.now.n < w.prev.n ? `${w.now.n} items this week, down from ${w.prev.n}. Get back to your usual pace.` : 'Steady work. Now cover the topics you have not opened.';
   }
 };
-const MT_NAME = { mix: () => 'Baseline test', wrong: () => 'Redo mistakes', weak: t => 'Weak topic: ' + t.top, new: t => 'New: ' + t.top, cards: () => 'Flashcards due', theory: t => 'Theory: ' + t.top };
+const MT_NAME = { mix: () => 'Baseline test', wrong: () => 'Redo mistakes', weak: t => 'Weak topic: ' + t.top, new: t => 'New: ' + t.top, cards: () => 'Reviews due', theory: t => 'Theory: ' + t.top };
 const MT_LV = { weak: 'Weak', shaky: 'Needs work', few: 'Too few to judge', none: 'Not started', good: 'Good' };
 function vMentor() {
   const m = Mentor.st(), rows = Mentor.rows(), tasks = Mentor.plan(), w = Mentor.week(), left = rows.reduce((a, r) => a + r.n - r.done, 0);
@@ -63,7 +64,7 @@ function vMentor() {
   setTitle('Study mentor', true);
   main().innerHTML = `<section class="card mtnote"><p>${esc(Mentor.note(rows, tasks))}</p></section>
   <section class="card"><div class="row between"><h3>Today's plan</h3><small class="muted">${nd} of ${tasks.length} done</small></div>
-    <div class="mtplan">${tasks.map(t => { const d = Mentor.isDone(t); return `<div class="mtask${d ? ' done' : ''}"><div><b>${esc(MT_NAME[t.k](t))}</b><small>${t.k === 'theory' ? '10 marks, about 18 minutes' : `${t.n} ${t.k === 'cards' ? 'card' : 'question'}${t.n === 1 ? '' : 's'}`}. ${esc(t.why)}</small></div>${d ? `<span class="mtok">${ic('check')} Done</span>` : `<button class="btn sm" data-act="mtgo" data-id="${t.id}">Start</button>`}</div>`; }).join('')}</div>
+    <div class="mtplan">${tasks.map(t => { const d = Mentor.isDone(t); return `<div class="mtask${d ? ' done' : ''}"><div><b>${esc(MT_NAME[t.k](t))}</b><small>${t.k === 'theory' ? '10 marks, about 18 minutes' : `${t.n} ${t.k === 'cards' ? 'item' : 'question'}${t.n === 1 ? '' : 's'}`}. ${esc(t.why)}</small></div>${d ? `<span class="mtok">${ic('check')} Done</span>` : `<button class="btn sm" data-act="mtgo" data-id="${t.id}">Start</button>`}</div>`; }).join('')}</div>
     ${tasks.length && nd === tasks.length ? '<button class="btn ghost wide" data-act="mtmore">Give me more</button>' : ''}</section>
   <section class="card"><h3>Your exam</h3><label for="mt_exam" class="small muted">Exam date</label><input type="date" id="mt_exam" value="${esc(m.exam || '')}" min="${today()}">
     <p class="small">${days == null ? 'Set a date and I will work out your daily pace.' : days < 0 ? 'That date has passed. Set the next one.' : days === 0 ? 'Your exam is today. Trust your revision.' : `<b>${days} day${days === 1 ? '' : 's'} left.</b> ${left ? `${left} questions untouched: do ${pace} new one${pace === 1 ? '' : 's'} a day${days > 21 ? ' and keep the last 2 weeks for revision' : ''}.` : 'You have tried every question. Spend the time on mistakes and theory.'}`}</p></section>
@@ -75,7 +76,6 @@ function vMentor() {
 ACT.mtgo = el => {
   const t = Mentor.plan().find(x => x.id === el.dataset.id); if (!t) return;
   if (t.k === 'theory') return go('#/theory-q/' + t.q);
-  if (t.k === 'cards') { if (!Study.begin('cards')) { Mentor.finish(t.id); return vMentor(); } Study.sess.task = t.id; return go('#/study-run'); }
   /* e.g. the mistakes were already cleared elsewhere */
   if (!Study.start(Mentor.items(t), { mode: 'qb', task: t.id })) { Mentor.finish(t.id); toast('Already covered. Ticked off.'); return vMentor(); }
   go('#/study-run');

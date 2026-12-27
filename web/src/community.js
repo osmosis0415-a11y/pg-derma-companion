@@ -310,7 +310,7 @@ const Rank = {
   rankPosts(list) { const now = Date.now(); return list.slice().sort((x, y) => this.postScore(y, now) - this.postScore(x, now)); },
   /* weights for study cards in the Feed */
   typeWeights() { const a = this.aff().type, base = { pearl: 4, mcq: 3, card: 2, spot: 1.5 }; const w = {}; for (const k in base) w[k] = Math.max(0.6, base[k] * (1 + (a[k] || 0) / 15)); return w; },
-  itemScore(x, weak, now) { const a = this.aff(), s = Study.st(); let sc = 1 + (weak[x.top] || 0.3) * 2 + Math.max(-0.5, (a.top[x.top] || 0) / 12); if (!s.seen[x.id]) sc += 1.2; if (x.src === 'bot') sc += 0.5; if (x.t === 'mcq' && s.ans[x.id] === 0) sc += 1; return sc * (0.75 + Math.random() * 0.5); }
+  itemScore(x, weak, now) { const a = this.aff(), s = Study.st(); let sc = 1 + (weak[x.top] || 0.3) * 2 + Math.max(-0.5, (a.top[x.top] || 0) / 12); if (!s.seen[x.id]) sc += 1.2; if (x.src === 'bot') sc += 0.5; if (Study.isWrong(x)) sc += 1; return sc * (0.75 + Math.random() * 0.5); }
 };
 
 /* ---------- Stories: created stories (24 h: photo/text/poll/quiz) + posts from the last 48 h ---------- */

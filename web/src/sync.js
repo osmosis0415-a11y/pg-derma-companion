@@ -50,6 +50,24 @@ function mergeStudio(b, l, r) {
   for (const k of ['chapters', 'meta', 'consent']) { const m = merge3Obj(stObj(b[k]), stObj(l[k]), stObj(r[k])), c = {}; for (const x of Object.keys(m)) if (!ST_BAD_KEYS.includes(x)) c[x] = m[x]; o[k] = c; }
   return o;
 }
+/* D.study (study progress): per question, so answers given on two phones both survive. If the same question was answered on
+   both, the later answer wins. Items done today are added up; the streak follows the phone that met its goal last. */
+function mergeStudy(b, l, r) {
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v), plain = o => { const c = {}; for (const k of Object.keys(o)) if (!ST_BAD_KEYS.includes(k)) c[k] = o[k]; return c; };
+  if (!isObj(l)) return isObj(r) ? r : l; if (!isObj(r)) return l; b = isObj(b) ? b : {};
+  const o = plain(merge3Obj(stObj(b), stObj(l), stObj(r))), js = JSON.stringify;
+  for (const k of ['seen', 'saved', 'th']) o[k] = plain(merge3Obj(stObj(b[k]), stObj(l[k]), stObj(r[k])));
+  const bs = stObj(b.srs), ls = stObj(l.srs), rs = stObj(r.srs), la = stObj(l.ans), ra = stObj(r.ans);
+  o.srs = plain(merge3Obj(bs, ls, rs)); o.ans = plain(merge3Obj(stObj(b.ans), la, ra));
+  for (const id of Object.keys(o.srs)) { const x = ls[id], y = rs[id]; if (!isObj(x) || !isObj(y) || js(x) === js(y) || js(x) === js(bs[id]) || js(y) === js(bs[id])) continue;
+    const R = String(y.d || '') > String(x.d || ''); o.srs[id] = R ? y : x; const a = R ? ra[id] : la[id]; if (a !== undefined) o.ans[id] = a; }
+  const bd = stObj(b.done), ld = stObj(l.done), rd = stObj(r.done); o.done = {};
+  for (const d of new Set([...Object.keys(ld), ...Object.keys(rd)])) { const x = +ld[d] || 0, y = +rd[d] || 0; o.done[d] = Math.max(x, y, x + y - (+bd[d] || 0)); if (!isObj(b.done)) o.done[d] = Math.max(x, y); }
+  const lt = String(l.last || ''), rt = String(r.last || ''), w = lt === rt ? ((+r.streak || 0) > (+l.streak || 0) ? r : l) : rt > lt ? r : l;
+  o.last = w.last || ''; o.streak = +w.streak || 0; o.best = Math.max(+l.best || 0, +r.best || 0, o.streak);
+  o.v = Math.min(+l.v || 1, +r.v || 1);   /* an older phone may still hold answers without a review date: upgrade() runs again and fills only those */
+  return o;
+}
 function mergeDB(base, local, remote) {
   const out = {};
   for (const k of Object.keys(remote)) out[k] = remote[k];
@@ -67,6 +85,7 @@ function mergeDB(base, local, remote) {
   if (out.surg) surgAfterMerge(out, [local, remote, base], live, typeof surgCtx === 'function' ? surgCtx() : {});
   if (out.obg && typeof obgAfterMerge === 'function') obgAfterMerge(out, [local, remote, base], live, typeof obgCtx === 'function' ? obgCtx() : {});
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
+  if (local.study || remote.study) out.study = mergeStudy(base && base.study, local.study, remote.study);
   for (const k of LOCAL_ONLY) out[k] = local[k];
   return out;
 }
