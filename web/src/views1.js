@@ -84,19 +84,19 @@ function vHome() {
   const quick = [AppCfg.home === 'bento' ? ['#/inv', 'flask', 'Reports'] : ['#/add', 'plus', 'New case'], ['#/logadd', 'book', 'Log procedure'], ['#/vault', 'image', 'Photos'], ['#/formulary', 'pill', 'Formulary']];
   const online = D.batch && typeof Calls !== 'undefined' ? (D.batch.members || []).filter(m => m.id !== Cloud.user?.uid && Calls.isOnline(m.id)) : [];
   const recent = [...D.visits].sort((a, b) => (b.created || b.date).localeCompare(a.created || a.date)).slice(0, 4);
-  const sd = typeof Study !== 'undefined' ? { n: Study.doneToday(), g: Study.st().goal, k: Study.streakNow(), due: Study.dueCards().length } : null;
+  const sd = typeof Study !== 'undefined' ? { n: Study.doneToday(), g: Study.st().goal, k: Study.streakNow(), due: Study.dueItems().length } : null;
 
   const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
   const jn = typeof Journal !== 'undefined' && Journal.items().length ? Journal.items()[0] : null;
   const slides = [
-    sd ? { tag: 'Study set', t: sd.n >= sd.g ? 'Goal done — streak safe' : sd.k ? `Keep your ${sd.k}-day streak` : "Today's study set", s: `${sd.n}/${sd.g} done${sd.due ? ' · ' + sd.due + ' flashcards due' : ''}`, cta: sd.n ? 'Continue' : 'Start', h: '#/study' } : null,
+    sd ? { tag: 'Study set', t: sd.n >= sd.g ? 'Goal done — streak safe' : sd.k ? `Keep your ${sd.k}-day streak` : "Today's study set", s: `${sd.n}/${sd.g} done${sd.due ? ' · ' + sd.due + ' reviews due' : ''}`, cta: sd.n ? 'Continue' : 'Start', h: '#/study' } : null,
     { tag: 'Feed', t: 'Scroll swipe-up dermatology cards', s: 'Pearls, MCQs, spotters and flashcards', cta: 'Open feed', h: '#/feed' },
     due.length ? { tag: 'Due today', t: `${due.length} thing${due.length > 1 ? 's' : ''} due${overdue ? ' · ' + overdue + ' overdue' : ''}`, s: due[0].title, cta: 'See all', h: '#/cal' } : null,
     jn ? { tag: 'Journal digest', t: jn.h, s: 'New papers summarised for residents', cta: 'Read', h: '#/journal' } : null,
     D.thesis ? { tag: 'Thesis', t: `Recruitment ${thA + thB}${thT ? ' / ' + thT : ''}`, s: 'Cases and controls enrolled', cta: 'Continue', h: '#/thesis' } : null
   ].filter(Boolean);
   const heroHTML = AppCfg.home === 'classic' ? `<section class="ahero"><i class="hb1"></i><i class="hb2"></i><span class="hpill"><i></i>${esc(yr)} · ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span><h2>${esc(hello)}</h2><p>${due.length ? `<b>${due.length}</b> thing${due.length > 1 ? 's' : ''} due today` : 'All clear today'}${sd ? ` · <b>${sd.n}/${sd.g}</b> study cards` : ''}</p>
-  ${sd ? `<a class="card studyhome" href="#/study"><div class="flame${sd.k ? ' on' : ''}">${ic('flame')}<b>${sd.k}</b></div><div class="sh"><b>${sd.n >= sd.g ? 'Goal done — streak safe' : sd.k ? 'Keep your ' + sd.k + '-day streak' : 'Today\'s study set'}</b><small class="muted">${sd.n}/${sd.g} done${sd.due ? ' · ' + sd.due + ' flashcards due' : ''}</small><span class="bar"><i style="width:${Math.min(100, Math.round(sd.n / sd.g * 100))}%" class="${sd.n >= sd.g ? 'ok' : ''}"></i></span></div><span class="btn sm">${sd.n >= sd.g ? 'Bonus' : sd.n ? 'Continue' : 'Start'}</span></a>` : ''}</section>` : `<section class="bento">
+  ${sd ? `<a class="card studyhome" href="#/study"><div class="flame${sd.k ? ' on' : ''}">${ic('flame')}<b>${sd.k}</b></div><div class="sh"><b>${sd.n >= sd.g ? 'Goal done — streak safe' : sd.k ? 'Keep your ' + sd.k + '-day streak' : 'Today\'s study set'}</b><small class="muted">${sd.n}/${sd.g} done${sd.due ? ' · ' + sd.due + ' reviews due' : ''}</small><span class="bar"><i style="width:${Math.min(100, Math.round(sd.n / sd.g * 100))}%" class="${sd.n >= sd.g ? 'ok' : ''}"></i></span></div><span class="btn sm">${sd.n >= sd.g ? 'Bonus' : sd.n ? 'Continue' : 'Start'}</span></a>` : ''}</section>` : `<section class="bento">
     <span class="bdate">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(yr)}</span>
     <h2 class="bhello">${esc(hello)}.</h2>
     <div class="btile btop" id="bcar">${slides.map((x, i) => `<a class="bslide${i ? '' : ' on'}" href="${x.h}" data-i="${i}"><small>${esc(x.tag)}</small><b>${esc(x.t)}</b><span>${esc(x.s || '')}</span><em class="bpill">${esc(x.cta)} ${arrow}</em></a>`).join('')}
@@ -104,7 +104,7 @@ function vHome() {
     <div class="bsplit">
       <a class="btile bgoal" href="${sd ? '#/study' : '#/feed'}"><small>Daily goal</small><b>${sd ? sd.n : 0}<i>/${sd ? sd.g : 0}</i></b><span>study cards</span><span class="bbar"><i style="width:${sd ? Math.min(100, Math.round(sd.n / sd.g * 100)) : 0}%"></i></span><em class="bpill">${sd && sd.n ? 'Continue' : 'Start'} ${arrow}</em></a>
       <div class="bcol">
-        <a class="btile bstreak" href="#/study"><small>Streak</small><b>${sd ? sd.k : 0} day${sd && sd.k === 1 ? '' : 's'}</b><span>${sd && sd.due ? sd.due + ' flashcards due' : 'Study daily to grow it'}</span><em class="bround">${arrow}</em></a>
+        <a class="btile bstreak" href="#/study"><small>Streak</small><b>${sd ? sd.k : 0} day${sd && sd.k === 1 ? '' : 's'}</b><span>${sd && sd.due ? sd.due + ' reviews due' : 'Study daily to grow it'}</span><em class="bround">${arrow}</em></a>
         <a class="btile bquiz" href="#/feed"><small>Quick quiz</small><b>Swipe feed</b><span>MCQs · spotters</span><em class="bround">${arrow}</em></a>
       </div>
     </div>

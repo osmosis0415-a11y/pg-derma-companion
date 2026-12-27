@@ -1,6 +1,6 @@
 /* ===== Study bank: reviewed dermatology PG content shipped with the app (works offline) =====
    Types: mcq {q,o,a,x}  card {f,b}  spot {v,dx,x}  pearl {p}.  r = reference area.
-   Released a little at a time (see Study.unlocked) so there is always something new each day.
+   Objectives, sources and NMC links for these items are in studymeta.js.
    New items written by the content bot arrive from the cloud after the admin approves them. */
 const STUDY_BANK = [
 /* ---------- MCQs ---------- */
@@ -64,7 +64,7 @@ const STUDY_BANK = [
 { id: 'c015', t: 'card', top: 'Infections', f: 'Apple-jelly nodules', b: 'Seen on diascopy in lupus vulgaris (and other granulomas such as sarcoidosis): yellow-brown nodules when pressed with a glass slide.' },
 { id: 'c016', t: 'card', top: 'STI', f: 'Syphilis serology — non-treponemal vs treponemal', b: 'Non-treponemal (VDRL, RPR): quantitative, track activity and response (4-fold fall), can become negative.\nTreponemal (TPHA, FTA-ABS, EIA): confirm infection, usually stay positive for life.\nProzone: false negative at high titre — dilute.' },
 { id: 'c017', t: 'card', top: 'STI', f: 'Secondary syphilis — skin clues', b: 'Non-itchy copper-coloured papulosquamous rash including palms and soles, Biett collarette, condylomata lata, mucous patches, snail-track ulcers, moth-eaten alopecia, generalised lymphadenopathy.' },
-{ id: 'c018', t: 'card', top: 'STI', f: 'Genital ulcer syndromic management (NACO kit 2 & 3 idea)', b: 'Herpes and non-herpetic ulcers are managed separately. Non-herpetic: cover syphilis (benzathine penicillin) and chancroid (azithromycin). Herpetic: acyclovir. Always offer HIV and syphilis testing and partner management.' },
+{ id: 'c018', t: 'card', top: 'STI', f: 'Genital ulcer syndromic management (NACO kits 3, 4 and 5)', b: 'Herpes and non-herpetic ulcers are managed separately. Non-herpetic (kit 3, white): cover syphilis (benzathine penicillin) and chancroid (azithromycin); if allergic to penicillin, kit 4 (blue). Herpetic (kit 5, red): acyclovir. Always offer HIV and syphilis testing and partner management.' },
 { id: 'c019', t: 'card', top: 'Drug reactions', f: 'SCORTEN parameters (1 point each)', b: 'Age ≥40\nMalignancy\nHeart rate ≥120/min\nInitial BSA detachment >10%\nSerum urea >10 mmol/L\nBicarbonate <20 mmol/L\nGlucose >14 mmol/L\nScore within 24 h of admission and on day 3.' },
 { id: 'c020', t: 'card', top: 'Drug reactions', f: 'Fixed drug eruption — features', b: 'Recurs at the same site with each exposure; round dusky violaceous patch ± bulla, heals with slate-grey pigmentation. Common culprits: NSAIDs, sulphonamides, tetracyclines, fluconazole, metronidazole. Lips and genitals often involved.' },
 { id: 'c021', t: 'card', top: 'Drug reactions', f: 'AGEP — key points', b: 'Acute generalised exanthematous pustulosis: within 1–2 days of the drug (often beta-lactams, macrolides), fever and hundreds of sterile non-follicular pustules on erythema, flexural accentuation, neutrophilia. Resolves in ~2 weeks after stopping the drug. EuroSCAR score.' },

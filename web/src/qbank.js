@@ -10,7 +10,7 @@ const QB = {
   set(x) { const o = v => (v && typeof v === 'object' ? v : {}); this.st = o(x.st); this.nt = o(x.nt); },
   live() { return QBANK_MD.filter(x => this.st[x.id] === x.v); },
   theory() { return THEORY.filter(x => this.st[x.id] === x.v); },
-  items() { return QBANK_MD.concat(THEORY); },
+  items() { return QBANK_MD.concat(THEORY, SPOT_IMGS); },
   state(x) { const s = this.st[x.id]; return s === x.v ? 'ok' : s === 0 ? 'fix' : 'new'; },
   async pull() {
     if (!Cloud.cfg() || !Cloud.user || !Cloud.f) return;
@@ -33,7 +33,7 @@ const QB = {
   match(o) {
     const s = Study.st(), tops = o.tops || [];
     return this.all().filter(x => (!tops.length || tops.includes(x.top)) && (!o.lv || o.lv === 'all' || this.lvl(x) === o.lv)
-      && (!o.show || o.show === 'all' || (o.show === 'new' ? s.ans[x.id] === undefined : o.show === 'wrong' ? s.ans[x.id] === 0 : !!s.saved[x.id])));
+      && (!o.show || o.show === 'all' || (o.show === 'new' ? s.ans[x.id] === undefined : o.show === 'wrong' ? Study.isWrong(x) : !!s.saved[x.id])));
   },
   stat(list) { const s = Study.st(), done = list.filter(x => s.ans[x.id] !== undefined), ok = done.filter(x => s.ans[x.id] === 1).length; return { n: list.length, done: done.length, ok, pc: done.length ? Math.round(ok / done.length * 100) : null }; }
 };
@@ -41,7 +41,7 @@ QB.cacheLoad();
 
 /* ---------- QBank home ---------- */
 function vQBank() {
-  const all = QB.all(), t = QB.stat(all), s = Study.st(), wrong = all.filter(x => s.ans[x.id] === 0).length, saved = all.filter(x => s.saved[x.id]).length;
+  const all = QB.all(), t = QB.stat(all), s = Study.st(), wrong = all.filter(x => Study.isWrong(x)).length, saved = all.filter(x => s.saved[x.id]).length;
   const tops = [...new Set(all.map(x => x.top))].sort(), todo = amAdmin() ? QB.items().filter(x => QB.state(x) === 'new').length : 0;
   setTitle('QBank', true);
   main().innerHTML = `${amAdmin() ? `<a class="card hint" href="#/qreview">${ic('check')} <span><b>Review questions</b><small class="muted"> ${todo ? todo + ' waiting for you. Residents cannot see them yet.' : 'Everything is reviewed'}</small></span></a>` : ''}
@@ -78,19 +78,21 @@ ACT.qmstart = () => { if (Study.start(Study.pick(QB.match(qmSel), +qmSel.n), { m
 
 /* ---------- Admin: review queue ---------- */
 let qrTab = 'new', qrKind = 'mcq';
-const qrItems = () => (qrKind === 'theory' ? THEORY : QBANK_MD);
+const qrItems = () => (qrKind === 'theory' ? THEORY : qrKind === 'img' ? SPOT_IMGS : QBANK_MD);
+const qrBtns = x => `<div class="btnrow">${qrTab !== 'ok' ? `<button class="btn" data-act="qrset" data-id="${x.id}" data-s="ok">Approve</button>` : ''}${qrTab !== 'fix' ? `<button class="btn ghost" data-act="qrset" data-id="${x.id}" data-s="fix">${qrTab === 'ok' ? 'Withdraw' : x.t === 'img' ? 'Reject' : 'Needs a fix'}</button>` : ''}</div>`;
+const qrPhoto = x => { const c = STUDY_BANK.find(y => y.id === x.sid); return `<section class="card qrev" data-id="${x.id}"><div class="qtag"><span>${esc(x.top)}</span><span>${x.sid}</span></div><img class="spotimg" src="${esc(x.url)}" alt="${esc(x.alt)}" referrerpolicy="no-referrer"><h2 class="qq">${esc(c.dx)}</h2><p class="small">${esc(c.v)}</p><p>${Study.credit(x)}</p>${qrBtns(x)}</section>`; };
 function vQReview() {
   if (!amAdmin()) { main().innerHTML = empty('Admins only'); return; }
   setTitle('Review questions', true);
   const by = k => qrItems().filter(x => QB.state(x) === k), list = by(qrTab);
-  main().innerHTML = `<div class="chips">${[['mcq', 'MCQs', QBANK_MD], ['theory', 'Theory', THEORY]].map(([v, l, a]) => `<button class="chip${qrKind === v ? ' on' : ''}" data-act="qrkind" data-v="${v}">${l} <small>${a.length}</small></button>`).join('')}</div><div class="chips scroll">${[['new', 'Waiting'], ['ok', 'Approved'], ['fix', 'Needs a fix']].map(([v, l]) => `<button class="chip${qrTab === v ? ' on' : ''}" data-act="qrtab" data-v="${v}">${l} <small>${by(v).length}</small></button>`).join('')}</div>
-  ${qrTab === 'new' && list.length ? '<p class="small muted">Written by AI. Check each answer against your textbook. Residents see a question only after you approve it.</p>' : ''}
-  ${list.map(x => `<section class="card qrev" data-id="${x.id}"><div class="qtag"><span>${esc(x.top)}</span>${x.t === 'theory' ? `<span>${TH_PAPERS[x.p][0]}</span>` : ''}<span>${x.id}</span></div><h2 class="qq">${esc(x.q)}</h2>
+  main().innerHTML = `<div class="chips">${[['mcq', 'MCQs', QBANK_MD], ['theory', 'Theory', THEORY], ['img', 'Photos', SPOT_IMGS]].map(([v, l, a]) => `<button class="chip${qrKind === v ? ' on' : ''}" data-act="qrkind" data-v="${v}">${l} <small>${a.length}</small></button>`).join('')}</div><div class="chips scroll">${[['new', 'Waiting'], ['ok', 'Approved'], ['fix', 'Needs a fix']].map(([v, l]) => `<button class="chip${qrTab === v ? ' on' : ''}" data-act="qrtab" data-v="${v}">${l} <small>${by(v).length}</small></button>`).join('')}</div>
+  ${qrTab === 'new' && list.length ? `<p class="small muted">${qrKind === 'img' ? 'Openly licensed photos from Wikimedia Commons. Check that each one really shows the diagnosis. Residents see a photo only after you approve it.' : 'Written by AI. Check each answer against your textbook. Residents see a question only after you approve it.'}</p>` : ''}
+  ${list.map(x => x.t === 'img' ? qrPhoto(x) : `<section class="card qrev" data-id="${x.id}"><div class="qtag"><span>${esc(x.top)}</span>${x.t === 'theory' ? `<span>${TH_PAPERS[x.p][0]}</span>` : ''}<span>${x.id}</span></div><h2 class="qq">${esc(x.q)}</h2>
     ${x.t === 'theory' ? thAnswer(x) : `<div class="opts">${x.o.map((o, i) => `<div class="opt${i === x.a ? ' right' : ''}"><b>${'ABCD'[i]}</b><span>${esc(o)}<small>${esc(x.w[i])}</small></span></div>`).join('')}</div>
     <div class="expl"><b>Take-home</b><p>${esc(x.x)}</p><small>Suggested reference: ${esc(x.r)}</small></div>`}
     ${QB.nt[x.id] && qrTab === 'fix' ? `<p class="small"><b>Your note:</b> ${esc(QB.nt[x.id])}</p>` : ''}
     ${qrTab !== 'fix' ? `<input id="qn_${x.id}" maxlength="300" placeholder="What needs fixing? (only for Needs a fix)" aria-label="Note on what needs fixing">` : ''}
-    <div class="btnrow">${qrTab !== 'ok' ? `<button class="btn" data-act="qrset" data-id="${x.id}" data-s="ok">Approve</button>` : ''}${qrTab !== 'fix' ? `<button class="btn ghost" data-act="qrset" data-id="${x.id}" data-s="fix">${qrTab === 'ok' ? 'Withdraw' : 'Needs a fix'}</button>` : ''}</div></section>`).join('') || empty(qrTab === 'new' ? 'Nothing waiting' : 'Nothing here yet')}`;
+    ${qrBtns(x)}</section>`).join('') || empty(qrTab === 'new' ? 'Nothing waiting' : 'Nothing here yet')}`;
   if (!QB.ready) Cloud.init().then(() => QB.pull()).then(() => { if (QB.ready && ROUTE.path === 'qreview') vQReview(); }).catch(() => {});
 }
 ACT.qrkind = el => { qrKind = el.dataset.v; vQReview(); scrollTo(0, 0); };

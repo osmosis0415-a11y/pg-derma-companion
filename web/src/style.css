@@ -359,6 +359,9 @@ a.hint{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration
 .flash hr{border:none;border-top:1px dashed var(--line);margin:14px 0}.flash .pre{white-space:pre-line;margin:0;line-height:1.6}
 .flash.pearl{align-items:flex-start;gap:10px;border-left:4px solid var(--acc)}.flash.pearl svg{color:#ea580c;width:26px;height:26px}
 .flash.spot h2{font-size:17px;font-weight:500}
+.sfoot{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;text-align:left}.sfoot p.slo{margin:0 0 2px;font-size:14px}.sfoot small{font-size:12.5px;color:var(--mut)}
+.fcard .sfoot{border-color:currentColor;border-top-width:0}.fcard .sfoot small,.fcard .sfoot a{color:inherit;opacity:.85}
+.spotimg{width:100%;max-height:38vh;object-fit:contain;border-radius:12px;background:#000;margin-bottom:12px}.fcard .spotimg{max-height:30vh}.fcard.shown .spotimg{max-height:16vh}
 .grades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}.grades.two{grid-template-columns:1fr 1fr}.grades .btn{flex-direction:column;justify-content:center;padding:10px 4px}.grades small{font-size:10.5px;opacity:.7}
 #spotguess{margin-bottom:10px}
 .endsess{display:block;margin:18px auto 0;background:none;border:none;color:var(--mut)}

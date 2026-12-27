@@ -289,6 +289,7 @@ function cleanItem_(x, topic) {
   else if (x.t === 'spot') { o.v = clip_(x.v, 900); o.dx = clip_(x.dx, 200); o.x = clip_(x.x, 900); if (!o.v || !o.dx) return null; }
   else if (x.t === 'pearl') { o.p = clip_(x.p, 400); if (!o.p) return null; }
   else return null;
+  o.r = clip_(x.r, 160); o.lo = clip_(x.lo, 160).replace(/[.\s]+$/, '');   // every item carries a source and a learning objective
   return o;
 }
 
@@ -304,10 +305,10 @@ function makeContent_(topicOverride) {
       'Rules: only well-established facts found in Rook\'s Textbook of Dermatology, Fitzpatrick\'s Dermatology, Bolognia, IADVL Textbook or current WHO/NACO/BAD/AAD guidelines; ' +
       'no controversial or uncertain claims; Indian clinical context where relevant (skin of colour, common Indian presentations, Indian guidelines); ' +
       'one unambiguous correct option per MCQ with 4 options; explanations 2–4 sentences saying why the answer is right and the key distractor is wrong; ' +
-      'give a short reference area in "r" (e.g. "Rook — Pemphigus"); no patient names; British spelling; plain text only, no markdown.\n' +
+      'for EVERY item give a short reference area in "r" (e.g. "Rook — Pemphigus") and one learning objective in "lo" that completes "You should now be able to ..." (a verb first, under 15 words, no full stop); no patient names; British spelling; plain text only, no markdown.\n' +
       (recent.length ? 'Do NOT repeat these existing items: ' + JSON.stringify(recent) + '\n' : '') +
-      'Return JSON exactly as {"items":[{"t":"mcq","top":"<short topic>","q":"","o":["","","",""],"a":0,"x":"","r":""},{"t":"card","top":"","f":"<front>","b":"<back, may use \\n>"},' +
-      '{"t":"spot","top":"","v":"<vignette>","dx":"<diagnosis>","x":"<why + next step>"},{"t":"pearl","top":"","p":"<one line>"}]}';
+      'Return JSON exactly as {"items":[{"t":"mcq","top":"<short topic>","q":"","o":["","","",""],"a":0,"x":"","r":"","lo":""},{"t":"card","top":"","f":"<front>","b":"<back, may use \\n>","r":"","lo":""},' +
+      '{"t":"spot","top":"","v":"<vignette>","dx":"<diagnosis>","x":"<why + next step>","r":"","lo":""},{"t":"pearl","top":"","p":"<one line>","r":"","lo":""}]}';
     var g = gemini_(prompt), parsed;
     try { parsed = JSON.parse(g.text); } catch (e) { var m = g.text.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : { items: [] }; }
     var tag = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd-HHmm'), saved = [];
@@ -325,10 +326,11 @@ function makeContent_(topicOverride) {
 
 function itemHtml_(o) {
   var b = '';
-  if (o.t === 'mcq') b = '<b>' + esc_(o.q) + '</b><ol type="A" style="margin:6px 0">' + o.o.map(function (x, i) { return '<li' + (i === o.a ? ' style="color:#1a7f4b;font-weight:600"' : '') + '>' + esc_(x) + '</li>'; }).join('') + '</ol><div style="color:#444">' + esc_(o.x) + '</div><div style="color:#888;font-size:12px">' + esc_(o.r || '') + '</div>';
+  if (o.t === 'mcq') b = '<b>' + esc_(o.q) + '</b><ol type="A" style="margin:6px 0">' + o.o.map(function (x, i) { return '<li' + (i === o.a ? ' style="color:#1a7f4b;font-weight:600"' : '') + '>' + esc_(x) + '</li>'; }).join('') + '</ol><div style="color:#444">' + esc_(o.x) + '</div>';
   else if (o.t === 'card') b = '<b>' + esc_(o.f) + '</b><div style="white-space:pre-line;color:#444;margin-top:4px">' + esc_(o.b) + '</div>';
   else if (o.t === 'spot') b = '<div>' + esc_(o.v) + '</div><b style="display:block;margin-top:4px">→ ' + esc_(o.dx) + '</b><div style="color:#444">' + esc_(o.x || '') + '</div>';
   else b = '<div>' + esc_(o.p) + '</div>';
+  if (o.r || o.lo) b += '<div style="color:#888;font-size:12px">' + esc_([o.r, o.lo ? 'Objective: ' + o.lo : ''].filter(String).join(' · ')) + '</div>';
   return b;
 }
 function emailDrafts_(items, topic, tag) {

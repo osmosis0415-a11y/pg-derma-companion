@@ -2,6 +2,16 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-27 — Study: real micro-learning
+- **The daily goal and streak now count only what you answer:** MCQs, flashcards and spot diagnoses. One-liners are still in the feed, but scrolling past them no longer earns the goal, streak or XP. Streaks you already have are kept.
+- **MCQs and spot diagnoses now come back for review** on the same schedule as flashcards (about 1, 3, 8, 20 and 50 days when right, tomorrow when wrong). **Study → Review due today** shows everything waiting. Questions you answered earlier get review dates spread over two weeks.
+- **Mistakes** now includes missed spot diagnoses. A question leaves Mistakes only after you get it right on two later days, so one lucky guess no longer clears it.
+- **After each answer** you see the learning objective, the source, the NMC competency and, for MCQs, the next review date. Sources marked **Suggested reading** still have to be checked by the admin.
+- **Study → NMC syllabus coverage** shows how much of each competency you have practised and which ones have no items yet.
+- **Photos for spot diagnoses:** six openly licensed photos wait in **QBank → Review questions → Photos** (admin only). Residents see a photo only after it is approved. They need internet; without it the written case is shown.
+- **Fixed:** using the app on two phones could replace one phone's study progress with the other's. Answers from both are now kept.
+- **Fixed:** the flashcard on genital ulcers named the wrong NACO kits. It now says kits 3, 4 and 5.
+
 ## 2026-12-27 — Safer dose calculators
 - **Formulary:** if the weight is a typo (for example "-5" or "650" instead of 65.0), the app now shows **"Check the weight"** and no dose lines. Before, it showed negative or very large doses. Doses are shown for 1–250 kg.
 - **Isotretinoin calculator** now shows **how much the patient has taken so far in mg/kg and as a % of the target**, with a progress bar, so you can tell the patient where they are in the course. A negative "already taken" or daily dose counts as 0 and no longer adds to the remaining dose.

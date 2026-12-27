@@ -49,8 +49,9 @@ chk('SRS: good on new card due tomorrow', await ev(`(()=>{const x=STUDY_BANK.fin
 chk('SRS: again → due today', await ev(`(()=>{const x=STUDY_BANK.find(y=>y.id==='c040');Study.grade(x,0);return D.study.srs.c040.due===today()&&D.study.srs.c040.n===0})()`));
 chk('SRS: interval grows', await ev(`(()=>{const x=STUDY_BANK.find(y=>y.id==='c039');delete D.study.srs.c039;Study.grade(x,4);Study.grade(x,4);Study.grade(x,4);return D.study.srs.c039.iv>=6})()`));
 // streak continuity
-chk('streak continues from yesterday', await ev(`(()=>{D.study.last=addDays(today(),-1);D.study.streak=4;D.study.done[today()]=0;const x=STUDY_BANK.find(y=>y.t==='pearl');for(let i=0;i<5;i++)Study.touch(x,true);return D.study.streak===5&&D.study.best>=5})()`));
-chk('streak resets after a missed day', await ev(`(()=>{D.study.last=addDays(today(),-3);D.study.streak=9;D.study.done[today()]=0;const x=STUDY_BANK.find(y=>y.t==='pearl');for(let i=0;i<5;i++)Study.touch(x,true);return D.study.streak===1})()`));
+chk('streak continues from yesterday', await ev(`(()=>{D.study.last=addDays(today(),-1);D.study.streak=4;D.study.done[today()]=0;const x=STUDY_BANK.find(y=>y.t==='mcq');for(let i=0;i<5;i++)Study.touch(x,true);return D.study.streak===5&&D.study.best>=5})()`));
+chk('streak resets after a missed day', await ev(`(()=>{D.study.last=addDays(today(),-3);D.study.streak=9;D.study.done[today()]=0;const x=STUDY_BANK.find(y=>y.t==='mcq');for(let i=0;i<5;i++)Study.touch(x,true);return D.study.streak===1})()`));
+chk('one-liners do not move the goal', await ev(`(()=>{const n=Study.doneToday();STUDY_BANK.filter(y=>y.t==='pearl').slice(0,6).forEach(x=>Study.touch(x,true));return Study.doneToday()===n})()`));
 // Today card
 await ev(`location.hash='#/home'`); await sleep(500);
 chk('Today shows study card', (await ev(`$('.studyhome')&&$('.studyhome').textContent`) || '').includes('streak'));

@@ -29,7 +29,7 @@ await at('#/theory'); chk('theory is empty before approval', (await ev(`$$('.thl
 await at('#/theory-q/th101'); chk('unapproved theory link does not open', (await ev(`ROUTE.path`)) === 'theory');
 // Admin approves
 await ev(`Cloud.user=null; __installFsMock('uAdm','sriramdeverashetty@gmail.com','Sriram'); Cloud.init()`);
-await at('#/qbank', 800); chk('admin sees 100 waiting', (await ev(`document.querySelector('a[href="#/qreview"]').textContent`)).includes('100 waiting'));
+await at('#/qbank', 800); chk('admin sees 106 waiting', (await ev(`document.querySelector('a[href="#/qreview"]').textContent`)).includes('106 waiting'));
 await at('#/qreview', 800); chk('60 MCQs in the queue', (await ev(`$$('.qrev').length`)) === 60);
 await shot('review-mcq');
 await ev(`$('#qn_md002').value='check wording'; $('.qrev[data-id=md001] [data-s=ok]').click()`); await sleep(400);
@@ -39,11 +39,14 @@ chk('needs-a-fix keeps the note', await ev(`(()=>{const c=JSON.parse(localStorag
 for (const q of ['md003', 'md004', 'md005']) { await ev(`$('.qrev[data-id=${q}] [data-s=ok]').click()`); await sleep(250); }
 await ev(`$('[data-act=qrkind][data-v=theory]').click()`); await sleep(300); await shot('review-theory');
 for (const q of ['th101', 'th102', 'th307']) { await ev(`$('.qrev[data-id=${q}] [data-s=ok]').click()`); await sleep(250); }
+chk('photo hidden before approval', await ev(`!Study.img(Study.byId('s006'))`));
+await ev(`$('[data-act=qrkind][data-v=img]').click()`); await sleep(300); chk('6 photos to review, each with credit and case', (await ev(`$$('.qrev .spotimg').length`)) === 6 && (await ev(`$('.qrev').textContent`)).includes('Wikimedia Commons'));
+await ev(`$('.qrev[data-id=img_s006] [data-s=ok]').click()`); await sleep(300);
 chk('version bump needs fresh approval', await ev(`(()=>{const x=QBANK_MD[0];x.v=2;const s=QB.state(x);x.v=1;return s==='new'})()`));
 // Resident after approval
 await ev(`Cloud.user=null; QB.st={}; localStorage.removeItem('pgd_qbank'); __installFsMock('uS','s@x.com','Res'); Cloud.init()`);
 await at('#/study', 900); chk('Study tile opens QBank', await ev(`!!document.querySelector('.modes a[href="#/qbank"]')`));
-await at('#/qbank', 700); chk('resident now has exactly the 4 approved', (await ev(`QB.all().filter(x=>x.lv==='md').length`)) === 4);
+await at('#/qbank', 700); chk('approved photo reaches the resident, others do not', await ev(`Study.img(Study.byId('s006')).id==='img_s006' && !Study.img(Study.byId('s007'))`)); chk('resident now has exactly the 4 approved', (await ev(`QB.all().filter(x=>x.lv==='md').length`)) === 4);
 await shot('qbank');
 await at('#/qmodule?t=Bullous'); await ev(`$('[data-act=qmset][data-k=lv][data-v=md]').click()`); await sleep(200);
 chk('builder counts match', (await ev(`$('[data-act=qmstart]').textContent`)) === 'Start 4 questions'); await shot('module');
