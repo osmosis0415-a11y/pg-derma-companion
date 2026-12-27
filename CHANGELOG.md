@@ -2,6 +2,11 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-27 — Safer dose calculators
+- **Formulary:** if the weight is a typo (for example "-5" or "650" instead of 65.0), the app now shows **"Check the weight"** and no dose lines. Before, it showed negative or very large doses. Doses are shown for 1–250 kg.
+- **Isotretinoin calculator** now shows **how much the patient has taken so far in mg/kg and as a % of the target**, with a progress bar, so you can tell the patient where they are in the course. A negative "already taken" or daily dose counts as 0 and no longer adds to the remaining dose.
+- **Fixed:** saving a score (PASI, EASI, GAGS and others) no longer fails if that score was deleted on your other phone while the screen was open. It is saved as a new score instead.
+
 ## 2026-12-26 — Obstetrics & Gynaecology (Beta) and safer logbook exports
 - **Logbook exports leave out UHIDs by default.** Tick **Include UHIDs in this export** if you need them; it unticks itself after each export. MTP and family-planning entries (sterilisation, IUCD, D&C, suction evacuation, DMPA and similar, also when only the indication or notes mention them) never show UHID, indication or notes in the Excel or PDF, because the MTP Act s.5A protects these women's identity.
 - **Batch hub:** the "share my procedure counts" text now says plainly that batch members and the admin can read your counts by procedure name. The median and highest count are shown only when at least 3 residents share.

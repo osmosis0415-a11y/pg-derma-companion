@@ -385,11 +385,13 @@ function readScoreInputs() {
 function baselineScore(v, key) { const bv = visitsOf(v.pid).find(x => x.label === 'Baseline') || visitsOf(v.pid)[0]; if (!bv || bv.id === v.id) return null; const s = D.scores.filter(x => x.vid === bv.id && x.scale === key).pop(); return s ? s.total : null; }
 ACT.savescore = () => {
   const v = V(ROUTE.id), key = ROUTE.scale, inputs = readScoreInputs(), total = SCORES[key].calc(inputs);
-  if (ROUTE.sid) Object.assign(D.scores.find(s => s.id === ROUTE.sid), { inputs, total });
+  /* The score may have been deleted on another phone and synced away while this screen was open: save it as new then */
+  const ex = ROUTE.sid && D.scores.find(s => s.id === ROUTE.sid);
+  if (ex) Object.assign(ex, { inputs, total });
   else D.scores.push({ id: uid(), vid: v.id, pid: v.pid, scale: key, inputs, total, date: v.date });
   Store.save(); toast(key + ' saved: ' + total); go('#/visit/' + v.id);
 };
-ACT.delscore = el => { const s = D.scores.find(x => x.id === el.dataset.id); D.scores = D.scores.filter(x => x.id !== s.id); Store.save(); go('#/visit/' + s.vid); };
+ACT.delscore = el => { const s = D.scores.find(x => x.id === el.dataset.id); if (!s) return go('#/visit/' + ROUTE.id); D.scores = D.scores.filter(x => x.id !== s.id); Store.save(); go('#/visit/' + s.vid); };
 
 /* ---------- BODY / FACE / MUCOSA / NERVE MAPPER ---------- */
 function vMap() {

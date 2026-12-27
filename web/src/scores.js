@@ -92,8 +92,10 @@ function changeText(scale, base, cur) {
   return s;
 }
 /* Weight-based dose line for the formulary: range, max cap and the dosing interval (e.g. methotrexate per WEEK) */
+/* A body weight the dose lines can trust: a typo like "-5" or "650" (for 65.0) gives no dose instead of a wrong one */
+const wtOk = w => typeof w === 'number' && isFinite(w) && w > 0 && w <= 250;
 function drugDose(d, w) {
-  if (!w || !d || !d.kg) return null;
+  if (!wtOk(w) || !d || !d.kg) return null;
   const per = d.per || '', unit = /MU/i.test(per) ? 'MU' : 'mg', cap = d.max;
   const f = x => (cap ? Math.min(x, cap) : x);
   const lo = r1(f(d.kg[0] * w)), hi = r1(f(d.kg[1] * w));
@@ -104,9 +106,13 @@ function drugDose(d, w) {
 
 /* Isotretinoin cumulative dose */
 function isoCalc(weight, daily, givenSoFar, targetPerKg) {
+  const pos = x => (isFinite(x) && x > 0 ? x : 0);   // a negative or blank entry counts as 0
+  weight = wtOk(weight) ? weight : 0; daily = pos(daily); givenSoFar = pos(givenSoFar); targetPerKg = pos(targetPerKg);
   const target = weight * targetPerKg;
   const remaining = Math.max(0, target - givenSoFar);
-  return { target: Math.round(target), remaining: Math.round(remaining), reached: target > 0 && remaining <= 0, days: daily > 0 ? Math.ceil(remaining / daily) : null, mgkg: weight ? r1(daily / weight * 100) / 100 : 0 };
+  const takenPerKg = weight ? Math.round(givenSoFar / weight) : 0;
+  return { target: Math.round(target), remaining: Math.round(remaining), reached: target > 0 && remaining <= 0, days: daily > 0 ? Math.ceil(remaining / daily) : null, mgkg: weight ? r1(daily / weight * 100) / 100 : 0,
+    takenPerKg, pct: target > 0 ? Math.min(100, Math.round(givenSoFar / target * 100)) : 0 };
 }
 /* Lignocaine maximum dose */
 function lignoCalc(weight) {
@@ -117,4 +123,4 @@ function lignoCalc(weight) {
    cannot push the BI off the scale; non-numbers are ignored. */
 const biCalc = arr => { const v = arr.filter(x => x !== '' && x != null && isFinite(+x)).map(x => Math.max(0, Math.min(6, +x))); return v.length ? r1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
 
-if (typeof module !== 'undefined') module.exports = { SCORES, pctImprovement, changeText, drugDose, isoCalc, lignoCalc, biCalc };
+if (typeof module !== 'undefined') module.exports = { SCORES, pctImprovement, changeText, wtOk, drugDose, isoCalc, lignoCalc, biCalc };

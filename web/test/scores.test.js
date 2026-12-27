@@ -1,4 +1,4 @@
-const {SCORES,pctImprovement,changeText,drugDose,isoCalc,lignoCalc,biCalc}=require('../src/scores.js');
+const {SCORES,pctImprovement,changeText,wtOk,drugDose,isoCalc,lignoCalc,biCalc}=require('../src/scores.js');
 const a=(n,e,g)=>{const ok=Math.abs(e-g)<1e-6;console.log((ok?'OK ':'FAIL ')+n,e,g);if(!ok)process.exitCode=1};
 const full={e:4,i:4,s:4,a:6};a('PASI max',72,SCORES.PASI.calc({head:full,ul:full,trunk:full,ll:full}));
 a('PASI ex',0.1*6*2+0.3*9*3,SCORES.PASI.calc({head:{e:2,i:2,s:2,a:2},trunk:{e:3,i:3,s:3,a:3}}));
@@ -50,3 +50,13 @@ a('BI mean',3,biCalc(['2','4','','3']));a('BI clamps >6',4,biCalc(['10','2']));a
 eq('BI all blank',null,biCalc(['','',null]));a('BI ignores text',2,biCalc(['2','abc']));
 /* Isotretinoin: target-reached flag */
 eq('iso reached',true,isoCalc(60,40,7200,120).reached);eq('iso not reached',false,isoCalc(60,40,3600,120).reached);eq('iso no weight',false,isoCalc(0,40,0,120).reached);
+
+/* Weight guard (2026-12-27): a typo weight gives no dose rather than a negative or huge one */
+const mtx2={kg:[0.2,0.7],per:'mg/kg/WEEK',max:25};
+eq('dose negative wt',null,drugDose(mtx2,-5));eq('dose zero wt',null,drugDose(mtx2,0));eq('dose 650 kg typo',null,drugDose(mtx2,650));eq('dose NaN',null,drugDose(mtx2,NaN));
+eq('wtOk 250',true,wtOk(250));eq('wtOk 251',false,wtOk(251));eq('wtOk 0.8 kg infant',true,wtOk(0.8));
+/* Isotretinoin: progress in mg/kg, negative entries count as 0 */
+{const r=isoCalc(60,30,3600,120);eq('iso taken mg/kg',60,r.takenPerKg);eq('iso pct',50,r.pct);}
+{const r=isoCalc(60,30,-500,120);eq('iso negative taken = 0',7200,r.remaining);eq('iso negative pct',0,r.pct);}
+eq('iso negative daily: no days',null,isoCalc(60,-20,0,120).days);eq('iso pct capped 100',100,isoCalc(60,30,9000,120).pct);
+eq('iso bad weight: no target',0,isoCalc(-60,30,0,120).target);

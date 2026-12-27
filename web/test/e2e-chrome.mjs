@@ -210,6 +210,22 @@ chk('loaded form can untick a flag', await ev(`(p=>!p.flags.includes('Pregnant')
 await ev(`location.hash='#/formulary?t=iso&w=60'`); await sleep(400);
 await ev(`$('#ig').value='7500';$('#ig').dispatchEvent(new Event('input'))`); await sleep(100);
 chk('iso target reached shown', await ev(`!!$('#ireached') && !$('#ires').textContent.includes('Remaining')`));
+chk('iso progress in mg/kg', await ev(`$('#itaken').textContent.includes('125 mg/kg') && $('#itaken').textContent.includes('100%')`));
+await ev(`$('#ig').value='3600';$('#ig').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('iso half-way progress', await ev(`$('#itaken').textContent==='60 mg/kg (50% of target)' && $('#ires').textContent.includes('Remaining: 3600 mg')`));
+await ev(`$('#iw').value='-60';$('#iw').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('iso negative weight warns', await ev(`!!$('#iwarn') && !$('#ires').textContent.includes('Target')`));
+// formulary: a typo weight shows one warning and no dose lines
+await ev(`location.hash='#/formulary?t=drugs'`); await sleep(400);
+await ev(`$('#fw').value='650';$('#fw').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('formulary typo weight warns, no doses', await ev(`!$('#fwwarn').hidden && !$$('#dl .calc').length`));
+await ev(`$('#fw').value='60';$('#fw').dispatchEvent(new Event('input'))`); await sleep(100);
+chk('formulary valid weight doses back', await ev(`$('#fwwarn').hidden && $$('#dl .calc').length>5 && D.settings.lastWt===60`));
+// score saved while it was deleted elsewhere (sync) saves as new instead of crashing
+{ const vid = await ev(`D.visits[0].id`); await ev(`D.scores.push({id:'gone1',vid:'${vid}',pid:D.visits[0].pid,scale:'GAGS',inputs:{fh:'2'},total:4,date:D.visits[0].date});location.hash='#/score/${vid}/GAGS/gone1'`); await sleep(500);
+  const onScore = await ev(`!!$('#sform')`);
+  await ev(`D.scores=D.scores.filter(s=>s.id!=='gone1');ACT.savescore()`); await sleep(400);
+  chk('score deleted elsewhere saves as new', onScore && await ev(`D.scores.some(s=>s.vid==='${vid}'&&s.scale==='GAGS'&&s.id!=='gone1')`)); }
 // slit-skin smear site >6 is held to 6
 await ev(`ACT.invadd({dataset:{pid:'${spid}'}})`); await sleep(300);
 await ev(`$('#i_type').value='Slit skin smear';$('#i_type').onchange({target:$('#i_type')});{const ss=$$('.ssi');ss[0].value='10';ss[1].value='2';ACT.invsave(document.querySelector('[data-act=invsave]'))}`); await sleep(300);
