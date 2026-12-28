@@ -2,6 +2,11 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2026-12-28 — 20 new MD questions and 4 theory answers (hidden until you approve)
+- **20 new MCQs** (md061 to md080): panniculitis, nutrition, neutrophilic and granulomatous disease, nails, hair, urticaria, contact dermatitis, genodermatoses, drug reactions, dermatosurgery, vasculitis, acne, leprosy, HIV and morphoea.
+- **4 new theory questions**, one per paper: special stains and immunohistochemistry (I), ichthyoses (II), anogenital warts (III), systemic sclerosis (IV).
+- Residents do not see any of these until the admin approves them in **Study → QBank → Review questions**.
+
 ## 2026-12-27 — Study: real micro-learning
 - **The daily goal and streak now count only what you answer:** MCQs, flashcards and spot diagnoses. One-liners are still in the feed, but scrolling past them no longer earns the goal, streak or XP. Streaks you already have are kept.
 - **MCQs and spot diagnoses now come back for review** on the same schedule as flashcards (about 1, 3, 8, 20 and 50 days when right, tomorrow when wrong). **Study → Review due today** shows everything waiting. Questions you answered earlier get review dates spread over two weeks.

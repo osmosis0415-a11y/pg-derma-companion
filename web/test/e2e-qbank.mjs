@@ -29,11 +29,12 @@ await at('#/theory'); chk('theory is empty before approval', (await ev(`$$('.thl
 await at('#/theory-q/th101'); chk('unapproved theory link does not open', (await ev(`ROUTE.path`)) === 'theory');
 // Admin approves
 await ev(`Cloud.user=null; __installFsMock('uAdm','sriramdeverashetty@gmail.com','Sriram'); Cloud.init()`);
-await at('#/qbank', 800); chk('admin sees 106 waiting', (await ev(`document.querySelector('a[href="#/qreview"]').textContent`)).includes('106 waiting'));
-await at('#/qreview', 800); chk('60 MCQs in the queue', (await ev(`$$('.qrev').length`)) === 60);
+await at('#/qbank', 800); const nMcq = await ev(`QBANK_MD.length`), nAll = await ev(`QBANK_MD.length+THEORY.length+SPOT_IMGS.length`);
+chk('admin sees all ' + nAll + ' waiting', nMcq >= 60 && (await ev(`document.querySelector('a[href="#/qreview"]').textContent`)).includes(nAll + ' waiting'));
+await at('#/qreview', 800); chk(nMcq + ' MCQs in the queue', (await ev(`$$('.qrev').length`)) === nMcq);
 await shot('review-mcq');
 await ev(`$('#qn_md002').value='check wording'; $('.qrev[data-id=md001] [data-s=ok]').click()`); await sleep(400);
-chk('approve saves to config/qbank and keeps other notes', await ev(`JSON.parse(localStorage.fsmock)['config/qbank'].st.md001===1 && $('#qn_md002').value==='check wording' && $$('.qrev').length===59`));
+chk('approve saves to config/qbank and keeps other notes', await ev(`JSON.parse(localStorage.fsmock)['config/qbank'].st.md001===1 && $('#qn_md002').value==='check wording' && $$('.qrev').length===QBANK_MD.length-1`));
 await ev(`$('.qrev[data-id=md002] [data-s=fix]').click()`); await sleep(400);
 chk('needs-a-fix keeps the note', await ev(`(()=>{const c=JSON.parse(localStorage.fsmock)['config/qbank'];return c.st.md002===0&&c.nt.md002==='check wording'})()`));
 for (const q of ['md003', 'md004', 'md005']) { await ev(`$('.qrev[data-id=${q}] [data-s=ok]').click()`); await sleep(250); }
