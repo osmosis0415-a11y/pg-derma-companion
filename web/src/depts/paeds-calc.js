@@ -28,7 +28,6 @@ const PAEDS_CALC = (() => {
     perHour(w) { return w <= 10 ? 4 * w : w <= 20 ? 40 + 2 * (w - 10) : 60 + (w - 20); },
     calc(v) { const w = clamp((v || {}).wt, 0, 150); return w > 0 ? Math.round(this.perDay(w)) : 0; },
     band(t, v) {
-      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const w = clamp((v || {}).wt, 0, 150);
       if (!(w > 0)) return 'Enter weight in kg';
       const h = r1(this.perHour(w)), d = Math.round(this.perDay(w));

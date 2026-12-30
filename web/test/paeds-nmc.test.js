@@ -9,7 +9,7 @@ const GROUPS = ['Neonatal resuscitation', 'Neonatal procedures', 'Vascular acces
   'Therapeutic procedures', 'Resuscitation & critical care', 'Assessment & prevention'];
 
 eq('source and url present', true, !!(PAEDS_NMC.source && /^https:\/\//.test(PAEDS_NMC.url) && /^https:\/\//.test(PAEDS_NMC.readFrom)));
-eq('top-level keys', ['competencies', 'postings', 'procedureMeta', 'procedures', 'readFrom', 'rules', 'source', 'url'], Object.keys(PAEDS_NMC).sort());
+eq('top-level keys', ['competencies', 'groups', 'postings', 'procedureMeta', 'procedures', 'readFrom', 'rules', 'source', 'url'], Object.keys(PAEDS_NMC).sort());
 
 /* competencies */
 const C = PAEDS_NMC.competencies;
@@ -36,6 +36,7 @@ eq('procedure shape [name, group, target]', true, P.every(p => Array.isArray(p) 
   (p[2] === null || (Number.isInteger(p[2]) && p[2] > 0))));
 eq('groups from the fixed short list', [], P.filter(p => !GROUPS.includes(p[1])).map(p => p[0]));
 eq('every group used', [], GROUPS.filter(g => !P.some(p => p[1] === g)));
+eq('exported groups match the fixed list', GROUPS, PAEDS_NMC.groups);
 eq('no duplicate procedure names', P.length, new Set(P.map(p => p[0].toLowerCase())).size);
 eq('every procedure has meta', [], P.filter(p => !M[p[0]]).map(p => p[0]));
 eq('no orphan meta', [], Object.keys(M).filter(k => !P.some(p => p[0] === k)));

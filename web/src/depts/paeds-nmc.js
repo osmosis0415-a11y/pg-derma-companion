@@ -301,6 +301,7 @@ const PAEDS_NMC = {
   source: PAEDS_NMC_SRC,
   url: PAEDS_NMC_URL,
   readFrom: PAEDS_NMC_REPRO_URL,
+  groups: PAEDS_NMC_GROUPS,
   competencies: PAEDS_NMC_COMPETENCIES,
   procedures: PAEDS_NMC_PROCEDURES,
   procedureMeta: PAEDS_NMC_PROCEDURE_META,
