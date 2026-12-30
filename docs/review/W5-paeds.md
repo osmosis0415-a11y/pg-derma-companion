@@ -1107,6 +1107,9 @@ Come AT ONCE if the child has fits, difficulty breathing, is very sleepy, cannot
 **Thesis scales and templates**
 33. Licence status needs confirming for TDSC, INDT-ASD, ISAA, PIPP-R, Vanderbilt, SDQ and GMFCS (all marked "verify"). Wong-Baker FACES is marked "permission needed" because research / app use needs a licence.
 34. Patient messages are English only. Hindi and Telugu versions need a native speaker. Check the fever message's infant age cut-offs (any fever under 2 months; more than 2 days under 3 months) against your OPD advice.
+35. Holliday-Segar has no volume cap: 70 kg gives 2500 mL/day and 150 kg gives 4100 mL/day, with only a warning above 2000 mL/day. Should the app cap maintenance at 2000–2400 mL/day (adult maintenance), or only warn?
+36. Nebulised salbutamol 0.15 mg/kg has no minimum dose in the app (3 kg → 0.45 mg). Many protocols use 2.5 mg as the floor. Should the app show a 2.5 mg minimum?
+37. Bedside Schwartz eGFR has no upper limit (a creatinine typed as 0.0001 mg/dL gives an absurd value). Should the app refuse creatinine below about 0.1 mg/dL (≈ 9 µmol/L) as a likely typo?
 
 **UI needs for the Lead (not clinical)**
 - The formulary renderers (`med.js` / `surg.js` / `obg.js` pattern) show `adult`, `notes`, `monitor`. The Paeds rows also have **`peds`** (main children's dose text; `views2.js` already renders `d.peds`) and **`neonate`** (neonatal text, never calculated). Please render both, with `peds` first, and keep the "Adult" line second.

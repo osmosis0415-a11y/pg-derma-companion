@@ -27,7 +27,7 @@ chk('fresh vault, beta off', await ev(`!!D && D.settings.betaDepts===false`));
 await nav('#/settings');
 chk('beta off: no Paeds option visible', await ev(`!$('input[name=s_dept][value=paeds]') || $('input[name=s_dept][value=paeds]').offsetParent===null`));
 await ev(`(()=>{D.settings.dept='paeds'; return activeDept()})()`);
-chk('beta off: dept=obg still resolves to derma', await ev(`activeDept()==='derma'`));
+chk('beta off: dept=paeds still resolves to derma', await ev(`activeDept()==='derma'`));
 await ev(`D.settings.dept='derma'`);
 await nav('#/logadd');
 chk('beta off: no Paeds procedures in logbook', !(await ev(`[...$('#l_proc').options].some(o=>o.value==='Neonatal resuscitation at birth (NRP / IAP NRP FGM algorithm)')`)));

@@ -15,5 +15,11 @@ Agents: clinical-content ∥ compliance → Lead assembles (`depts/paeds.js`, bu
 - Screens planned (tracker row 26): NICU/PICU flowsheet, growth chart, IAP immunisation schedule, milestones, calculators, formulary. Add workflow descriptors to `paeds.js` then, and `paeds` to `USAGE_ROUTES`.
 - Neonatal doses and the score severity bands are all open questions: show a "verify with your unit" banner until Sriram answers.
 
+- Security nits for the Session B screens: show `peds`, `neonate`, `notes`, `monitor`, classification `desc` and all `band()` text with `esc()` or `textContent`; "Remove name" in patient messages leaves "Dear parent of ," (fix the regex in `ACT.wanoname`, views1.js ~449, or reword the templates); pre-existing: wrap the Derma message chip fields in `esc()` (views1.js:443).
+- QA suggestion: add a formulary sweep (drugDose at 0.8–120 kg) and a Beta-off text scan of all screens at 360 px as permanent tests.
+
 ## Done when
 All unit and e2e tests pass, the review PR is open with REVIEW docs and labelled needs-sriram, and the tracker is updated.
+
+## Result
+QA PASS and security PASS on 0836a6c (no blocking findings; the WebRTC call tests fail the same way on main because outside hosts are blocked here). Small fixes after the gates: every Paeds `band()` turns `t` into a number first (ETT no longer throws on a string), an e2e label, and open questions 35–37 (Holliday-Segar cap, salbutamol minimum, Schwartz typo guard).

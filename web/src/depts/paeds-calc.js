@@ -28,6 +28,7 @@ const PAEDS_CALC = (() => {
     perHour(w) { return w <= 10 ? 4 * w : w <= 20 ? 40 + 2 * (w - 10) : 60 + (w - 20); },
     calc(v) { const w = clamp((v || {}).wt, 0, 150); return w > 0 ? Math.round(this.perDay(w)) : 0; },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const w = clamp((v || {}).wt, 0, 150);
       if (!(w > 0)) return 'Enter weight in kg';
       const h = r1(this.perHour(w)), d = Math.round(this.perDay(w));
@@ -53,6 +54,7 @@ const PAEDS_CALC = (() => {
     ],
     calc(v) { v = v || {}; return sumSel(this.inputs, v) + (yes(v.neb) ? 2 : 0) + (yes(v.vom) ? 2 : 0); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: score ' + miss.join(', ');
       const s = clampInt(t, 0, 13);
@@ -77,6 +79,7 @@ const PAEDS_CALC = (() => {
     ],
     calc(v) { return sumSel(this.inputs, v); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: score ' + miss.join(', ');
       const s = clampInt(t, 0, 10);
@@ -99,6 +102,7 @@ const PAEDS_CALC = (() => {
     ],
     calc(v) { return sumSel(this.inputs, v); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: score ' + miss.join(', ');
       const s = clampInt(t, 0, 10);
@@ -120,6 +124,7 @@ const PAEDS_CALC = (() => {
     exact(v) { v = v || {}; const h = clamp(v.ht, 0, 250), w = clamp(v.wt, 0, 250); return h > 0 && w > 0 ? Math.sqrt(h * w / 3600) : 0; },
     calc(v) { return r2(this.exact(v)); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       v = v || {};
       if (!(num(v.ht) > 0) || !(num(v.wt) > 0)) return 'Enter height (cm) and weight (kg)';
       if (num(v.ht) < 30) return 'Height under 30 cm: enter height in centimetres (e.g. 110), not metres or feet';
@@ -139,6 +144,7 @@ const PAEDS_CALC = (() => {
     crMg(v) { v = v || {}; const c = clamp(v.cr, 0, 3000); return v.unit === 'umol' ? c / 88.4 : c; },
     calc(v) { v = v || {}; const h = clamp(v.ht, 0, 250), c = this.crMg(v); return h > 0 && c > 0 ? r1(0.413 * h / c) : 0; },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       v = v || {};
       if (!(num(v.ht) > 0) || !(num(v.cr) > 0)) return 'Enter height (cm) and serum creatinine';
       if (v.unit !== 'umol' && num(v.cr) > 20) return 'Creatinine above 20 mg/dL looks like µmol/L: choose the µmol/L unit';
@@ -169,6 +175,7 @@ const PAEDS_CALC = (() => {
     },
     calc(v) { if (missing(this.inputs, v || {}).length) return 0; const g = this.signs(v); return g.severe >= 2 ? 2 : g.some >= 2 ? 1 : 0; },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: assess ' + miss.join(', ');
       const c = clampInt(t, 0, 2);
@@ -189,6 +196,7 @@ const PAEDS_CALC = (() => {
     ],
     calc(v) { return missing(this.inputs, v || {}).length ? 0 : sumSel(this.inputs, v); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: score ' + miss.join(', ');
       if (!(t >= 3)) return 'Score all three components (E, V, M)';
@@ -209,6 +217,7 @@ const PAEDS_CALC = (() => {
     /* Nearest half-size at or BELOW the formula value (have half a size above and below ready). */
     calc(v) { v = v || {}; const a = num(v.age); if (blank(v.age) || a < 1 || a > 12) return 0; return Math.floor(this.exact(v) * 2) / 2; },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       v = v || {};
       if (blank(v.age)) return 'Enter age in years';
       const a = num(v.age);
@@ -240,6 +249,7 @@ const PAEDS_CALC = (() => {
       return 0;
     },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       v = v || {};
       if (blank(v.years) && blank(v.months)) return 'Enter age (years and / or months)';
       const mo = this.months(v), y = Math.floor(mo / 12);
@@ -273,6 +283,7 @@ const PAEDS_CALC = (() => {
     calc(v) { return Math.max(-10, Math.min(50, sumSel(this.inputs, v))); },
     weeks(score) { return r1(24 + 0.4 * clamp(score, -10, 50)); },
     band(t, v) {
+      if (!Number.isFinite(parseFloat(t))) t = this.calc(v); t = num(t); /* number only, so band text stays plain */
       const miss = missing(this.inputs, v);
       if (miss.length) return 'Incomplete: ' + miss.length + ' of 12 items not scored (' + miss.slice(0, 3).join('; ') + (miss.length > 3 ? '; …' : '') + ')';
       const s = clampInt(t, -10, 50), w = this.weeks(s);
