@@ -39,7 +39,7 @@ Everyone signs in with Google. New accounts appear in **More → Access requests
 
 | **Batch hub** (online, optional) | Firebase-backed (email or Google login): create or join your batch with a code, a **shared batch calendar** (seminars, journal clubs, postings, exams; weekly repeats; add to your phone calendar; share the week on WhatsApp) and **anonymous logbook comparison** (you vs batch average / median / top, per procedure and year). Only event details, display names and procedure *counts* are uploaded, never patient data |
 
-| **Beta departments** (More → Settings → Beta departments) | **General Medicine:** diagnoses with ICD-10, investigations, formulary, 11 calculators (qSOFA, CURB-65, GCS, MELD-Na…), ward round SOAP notes, ICU flowsheet, drug chart, de-identified discharge summary, and the MD Medicine NMC logbook. Other departments follow; see [docs/ROADMAP-departments.md](docs/ROADMAP-departments.md) |
+| **Beta departments** (More → Settings → Beta departments) | **General Medicine:** diagnoses with ICD-10, investigations, formulary, 11 calculators (qSOFA, CURB-65, GCS, MELD-Na…), ward round SOAP notes, ICU flowsheet, drug chart, de-identified discharge summary, and the MD Medicine NMC logbook. **General Surgery:** OT log, WHO checklist, operation notes. **Obstetrics & Gynaecology:** ANC, WHO Labour Care Guide, labour room log, PPH tracker. **Paediatrics:** NICU/PICU flowsheet, WHO growth charts, IAP/UIP immunisation, milestones, neonatal resuscitation log. Other departments follow; see [docs/ROADMAP-departments.md](docs/ROADMAP-departments.md) |
 
 Phone gets a bottom nav with a central ＋ button; iPad and tablet (≥900 px) get a sidebar and a two-pane patient list and detail view.
 

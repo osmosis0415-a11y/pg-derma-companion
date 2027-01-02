@@ -113,11 +113,11 @@ ok('delete removes the unsigned entry and unlinks PPH', (() => { const db = mkDe
 ok('saving a delivery for a pregnancy closes the pregnancy', (() => { const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); O.obgSaveDel(db, 'd1', del({ pregId: 'g1' }), ctx); return db.obg.pregs[0].status === 'closed' && db.obg.dels[0].pregId === 'g1'; })());
 
 /* ---------- patient delete ---------- */
-ok('patient delete: OBG records go, delivery stays unlinked without notes', (() => {
+ok('patient delete: OBG records go, delivery stays unlinked without notes, time of birth or birth weight', (() => {
   const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); O.obgSaveAnc(db, 'v1', 'g1', { date: '2026-09-01' }, ctx); O.obgSaveLcg(db, 'l1', { pregId: 'g1', activeAt: '2026-12-20T01:00', parity: 'nullip' }, ctx); O.obgSaveDel(db, 'd1', del({ pregId: 'g1' }), ctx);
   db.obg.pphs.push({ id: 'h1', pid: 'p1', delId: 'd1', birthAt: '', losses: [], vitals: [], steps: {} });
   const n1 = O.obgDropPatient(db, 'p1'), d = db.obg.dels[0];
-  return n1 === 4 && !db.obg.pregs.length && !db.obg.ancs.length && !db.obg.lcg.length && !db.obg.pphs.length && d.pid === '' && d.pregId === '' && d.notes === '' && d.logId === 'del-d1';
+  return n1 === 4 && !db.obg.pregs.length && !db.obg.ancs.length && !db.obg.lcg.length && !db.obg.pphs.length && d.pid === '' && d.pregId === '' && d.notes === '' && d.time === '' && d.bw === null && d.date === '2026-12-20' && d.mode === 'svd' && d.logId === 'del-d1' && db.logbook.find(l => l.delId).role === 'Performed';
 })());
 
 /* ---------- PPH ---------- */
@@ -190,7 +190,7 @@ ok('patient change refused when a delivery of the pregnancy is signed', (() => {
   const db = db0(); O.obgSavePreg(db, 'g1', preg(), ctx); O.obgSaveDel(db, 'd1', del({ pregId: 'g1' }), ctx); sign(O.obgLogOf(db, 'd1'));
   const r = O.obgSavePreg(db, 'g1', preg({ pid: 'p2' }), ctx); return /signed/.test(r.err) && db.obg.dels[0].pid === 'p1' && O.obgLogOf(db, 'd1').pid === 'p1';
 })());
-ok('de-identified delivery print: date only, no time; identified print keeps the time', (() => { const db = mkDel(), d = db.obg.dels[0], a = JSON.stringify(O.obgDelDoc(d, db.patients[0], { cls, flow: OBG_FLOW.delivery })), b = JSON.stringify(O.obgDelDoc(d, db.patients[0], { ident: true, cls, flow: OBG_FLOW.delivery })); return !/03:10/.test(a) && /Date of birth","2026-12-20/.test(a) && /2026-12-20 03:10/.test(b); })());
+ok('de-identified delivery print: month only, no date or time; identified print keeps the time', (() => { const db = mkDel(), d = db.obg.dels[0], a = JSON.stringify(O.obgDelDoc(d, db.patients[0], { cls, flow: OBG_FLOW.delivery })), b = JSON.stringify(O.obgDelDoc(d, db.patients[0], { ident: true, cls, flow: OBG_FLOW.delivery })); return !/03:10|2026-12-20/.test(a) && /Month of birth","2026-12"/.test(a) && /2026-12-20 03:10/.test(b); })());
 
 /* ---------- sync ---------- */
 const src = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
@@ -223,7 +223,7 @@ ok('sync: patient deleted on one phone: their OBG records dropped, delivery unli
   const b0 = J(base); O.obgSavePreg(b0, 'g1', preg(), ctx);
   const a = J(b0), b = J(b0); a.patients = a.patients.filter(p => p.id !== 'p1'); O.obgDropPatient(a, 'p1'); a.logbook.forEach(l => { if (l.pid === 'p1') l.pid = null; });
   O.obgSaveAnc(b, 'v9', 'g1', { date: '2026-09-01' }, ctx);
-  return both(b0, a, b, m => !m.obg.pregs.length && !m.obg.ancs.length && m.obg.dels[0].pid === '' && m.obg.dels[0].notes === '' && !m.logbook.find(l => l.delId).pid);
+  return both(b0, a, b, m => !m.obg.pregs.length && !m.obg.ancs.length && m.obg.dels[0].pid === '' && m.obg.dels[0].notes === '' && m.obg.dels[0].time === '' && m.obg.dels[0].bw === null && !m.logbook.find(l => l.delId).pid);
 })());
 ok('sync: malformed remote obg keeps the local side', (() => { const a = J(base), b = J(base); b.obg = 'junk'; const m = merge(base, a, b); return m.obg.dels.length === 1; })());
 ok('sync: no D.obg on either side adds none', (() => { const x = full(db0()); return !('obg' in merge(x, x, x)); })());

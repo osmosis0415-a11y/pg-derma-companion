@@ -395,8 +395,8 @@ const obgLogId = delId => 'del-' + delId;
 const obgLogOf = (db, delId) => { const L = db && Array.isArray(db.logbook) ? db.logbook : []; return L.find(l => l && l.id === obgLogId(delId)) || L.find(l => l && l.delId === delId) || null; };
 const obgDelOfLog = (db, e, m) => (e && typeof e.delId === 'string' && db && obgPlain(db.obg) ? obgFind(m || obgData(db, false), 'dels', e.delId) : null);
 const obgLocked = (db, delId) => isLocked(obgLogOf(db, delId));
-const OBG_LOG_TAG = /\s*\[Labour room: [^\]]*\]/g;
-function obgLogNotes(prev, summary) { const own = obgStr(prev).replace(OBG_LOG_TAG, '').trim(); return [own, summary ? '[Labour room: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
+const OBG_LOG_TAG = /\[Labour room: [^\]]*\]/g;
+function obgLogNotes(prev, summary) { const own = obgStr(prev).replace(OBG_LOG_TAG, ' ').replace(/\s+/g, ' ').trim(); return [own, summary ? '[Labour room: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
 const obgModeLabel = (cls, id) => (obgClsItem(cls, 'mode', id) || {}).label || '';
 const obgDelSummaryLine = (d, cls) => [obgModeLabel(cls, d.mode), d.robson ? 'Robson ' + d.robson : ''].filter(Boolean).join(', ');
 /* Write the delivery's shared fields to its logbook entry. Signed: returned untouched. Missing: created only with ctx.create.
@@ -458,11 +458,13 @@ function obgDeleteDel(db, id) {
 }
 /* Deleting a patient (ACT.delpt): pregnancies, visits, labours and PPH records go; deliveries stay as a training record,
    unlinked and without their free-text notes (like surgery's operations). Returns the number of records removed. */
+/* Unlinked training record: no patient, pregnancy, notes, time of birth or birth weight (date, mode, procedure, role stay). */
+const obgUnlinkDel = d => { d.pid = ''; d.pregId = ''; d.notes = ''; d.time = ''; d.bw = null; return d; };
 function obgDropPatient(db, pid) {
   if (!db || !obgPlain(db.obg) || !pid) return 0;
   const m = obgData(db, true); let n = 0;
   for (const k of ['pregs', 'ancs', 'lcg', 'pphs']) { const was = m[k].length; m[k] = m[k].filter(r => r.pid !== pid); n += was - m[k].length; }
-  for (const d of m.dels) if (d.pid === pid) { d.pid = ''; d.pregId = ''; d.notes = ''; }
+  for (const d of m.dels) if (d.pid === pid) obgUnlinkDel(d);
   return n;
 }
 
@@ -533,7 +535,7 @@ const obgHeadPt = (p, ident, ref) => { const h = []; p = p || {}; if (ident) { i
 /* Delivery summary. De-identified unless opts.ident. opts: {ident, cls, flow (OBG_FLOW.delivery), preg}. Recorded values only. */
 function obgDelDoc(d, p, opts) {
   const o = opts || {}, F = o.flow || {}, cls = o.cls, nr = x => (x === null || x === undefined || x === '' ? 'not recorded' : String(x)), bw = obgBwInfo(F, d.bw);
-  const head = obgHeadPt(p, o.ident, obgRef('DEL', d)).concat([o.ident ? ['Date and time of birth', [d.date, d.time].filter(Boolean).join(' ') || 'not recorded'] : ['Date of birth', d.date || 'not recorded'],
+  const head = obgHeadPt(p, o.ident, obgRef('DEL', d)).concat([o.ident ? ['Date and time of birth', [d.date, d.time].filter(Boolean).join(' ') || 'not recorded'] : ['Month of birth', d.date ? d.date.slice(0, 7) : 'not recorded'],
     ['Mode', obgModeLabel(cls, d.mode) || 'not recorded'], ['Robson group', d.robson || 'not recorded']]);
   if (o.preg) head.push(['Gravida / para', ['G' + nr(o.preg.g), 'P' + nr(o.preg.p), 'L' + nr(o.preg.l), 'A' + nr(o.preg.a)].join(' ')]);
   const tear = obgClsItem(cls, 'tear', d.tear);
@@ -601,7 +603,7 @@ function obgAfterMerge(out, sides, livePids, ctx) {
   out.logbook = out.logbook.filter(e => !(e && typeof e.delId === 'string' && was.has(e.delId) && !alive.has(e.delId) && !isLocked(e))).map(e => (e && typeof e.delId === 'string' ? Object.assign({}, e) : e));
   if (livePids) {
     for (const k of ['pregs', 'ancs', 'lcg', 'pphs']) m[k] = m[k].filter(r => !r.pid || livePids.has(r.pid));
-    for (const d of m.dels) if (d.pid && !livePids.has(d.pid)) { d.pid = ''; d.pregId = ''; d.notes = ''; }
+    for (const d of m.dels) if (d.pid && !livePids.has(d.pid)) obgUnlinkDel(d);
   }
   const pregs = new Set(m.pregs.map(p => p.id));
   for (const k of ['ancs', 'lcg']) m[k] = m[k].filter(r => pregs.has(r.pregId));

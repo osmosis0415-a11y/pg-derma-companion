@@ -79,11 +79,13 @@ function mergeDB(base, local, remote) {
   if (local.med || remote.med) out.med = mergeMed(base && base.med, local.med, remote.med);   /* D.med (Medicine, beta) */
   if (local.surg || remote.surg) { const m = mergeSurg(base && base.surg, local.surg, remote.surg, out.logbook); if (m) out.surg = m; else delete out.surg; }   /* D.surg (Surgery, beta) */
   if (local.obg || remote.obg) { const m = mergeObg(base && base.obg, local.obg, remote.obg, out.logbook); if (m) out.obg = m; else delete out.obg; }   /* D.obg (OBG, beta) */
+  if (local.paeds || remote.paeds) { const m = mergePaeds(base && base.paeds, local.paeds, remote.paeds, out.logbook); if (m) out.paeds = m; else delete out.paeds; }   /* D.paeds (Paediatrics, beta) */
   /* Records of a patient deleted on the other phone go too (only when both patient lists are readable) */
   const live = Array.isArray(local.patients) && Array.isArray(remote.patients) && Array.isArray(out.patients) ? new Set(out.patients.map(p => p.id)) : null;
   if (live && nmcPlain(out.med)) for (const k of Object.keys(out.med)) if (Array.isArray(out.med[k])) out.med[k] = out.med[k].filter(r => !(r && typeof r.pid === 'string' && r.pid && !live.has(r.pid)));
   if (out.surg) surgAfterMerge(out, [local, remote, base], live, typeof surgCtx === 'function' ? surgCtx() : {});
   if (out.obg && typeof obgAfterMerge === 'function') obgAfterMerge(out, [local, remote, base], live, typeof obgCtx === 'function' ? obgCtx() : {});
+  if (out.paeds && typeof paedsAfterMerge === 'function') paedsAfterMerge(out, [local, remote, base], live, typeof paedsCtx === 'function' ? paedsCtx() : {});
   if (local.studio || remote.studio) out.studio = mergeStudio(base && base.studio, local.studio, remote.studio);
   if (local.study || remote.study) out.study = mergeStudy(base && base.study, local.study, remote.study);
   for (const k of LOCAL_ONLY) out[k] = local[k];
@@ -200,6 +202,32 @@ function mergeObg(b, l, r, logbook) {
     o[k] = merge3Arr(B.filter(e => !keep(e)), L, R).map(e => lm.has(e.id) && rm.has(e.id) ? mergeObgRec(bm.get(e.id), lm.get(e.id), rm.get(e.id), k) : e);
   }
   return JSON.parse(JSON.stringify(o));   /* own copy: the repair step must not edit the local database in place */
+}
+/* D.paeds (Paediatrics, beta): one record per child profile, flowsheet row, growth measurement, vaccine dose given,
+   milestone and neonatal resuscitation, so two phones charting the same baby merge per row. A record edited on both
+   devices merges per field; flowsheet values (vals) and resuscitation steps / step times per key.
+   A resuscitation deleted on one device whose logbook entry is signed stays. Links to patients and the logbook, and
+   duplicate profiles / doses / milestones made on two phones, are repaired afterwards by paedsAfterMerge (paeds-core.js). */
+const PAEDS_SYNC_LISTS = ['kids', 'flows', 'growth', 'imms', 'miles', 'resus'];
+const PAEDS_SYNC_KEYS = { flows: ['vals'], resus: ['steps', 'stimes'] };
+function mergePaeds(b, l, r, logbook) {
+  const o = mergeNmc(b, l, r); if (!o) return undefined;
+  l = nmcPlain(l) || r; r = nmcPlain(r) || l; b = nmcPlain(b) || {};
+  const Ld = new Set(obgSyncRecs(l.resus).map(e => e.id)), Rd = new Set(obgSyncRecs(r.resus).map(e => e.id));
+  const signed = new Set((Array.isArray(logbook) ? logbook : []).filter(e => e && e.resusId && isLocked(e)).map(e => e.resusId));
+  for (const k of PAEDS_SYNC_LISTS) {
+    const keep = e => k === 'resus' && signed.has(e.id) && Ld.has(e.id) !== Rd.has(e.id);
+    const B = obgSyncRecs(b[k]), L = obgSyncRecs(l[k]), R = obgSyncRecs(r[k]), at = a => new Map(a.map(e => [e.id, e])), bm = at(B), lm = at(L), rm = at(R);
+    o[k] = merge3Arr(B.filter(e => !keep(e)), L, R).map(e => lm.has(e.id) && rm.has(e.id) ? mergePaedsRec(bm.get(e.id), lm.get(e.id), rm.get(e.id), k) : e);
+  }
+  return JSON.parse(JSON.stringify(o));   /* own copy: the repair step must not edit the local database in place */
+}
+function mergePaedsRec(b, l, r, k) {
+  b = nmcPlain(b) || {}; const m = {};
+  for (const f of nmcKeys(l, r)) { const v = merge3Val(b[f], l[f], r[f]); if (v !== undefined) m[f] = v; }
+  const ed = [l.updatedAt, r.updatedAt].filter(x => typeof x === 'string').sort().pop(); if (ed) m.updatedAt = ed;
+  for (const f of PAEDS_SYNC_KEYS[k] || []) m[f] = obgSyncKeys(b[f], l[f], r[f]);
+  return m;
 }
 const syncPayload = () => { const o = {}; for (const k in D) if (!LOCAL_ONLY.includes(k)) o[k] = D[k]; return o; };
 async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
@@ -369,7 +397,7 @@ const Sync = {
       await this.syncPhotos();
       D.sync.last = new Date().toISOString(); D.sync.fail = 0;   // local-only; read by the usage heartbeat
       this.set('ok', 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !(typeof surgHold === 'function' && surgHold()) && !(typeof obgHold === 'function' && obgHold()) && !$('#sheet').classList.contains('open')) render(); }
+      if (pulled) { toast('Synced changes from your other device'); if (!['add', 'score', 'logadd', 'thesis-setup', 'deid', 'cam'].includes(ROUTE.path) && !(typeof surgHold === 'function' && surgHold()) && !(typeof obgHold === 'function' && obgHold()) && !(typeof paedsHold === 'function' && paedsHold()) && !$('#sheet').classList.contains('open')) render(); }
     } catch (e) {
       this.quiet = false; console.warn('sync', e);
       if (e.code === 'drive/token') this.set('reconnect', 'Tap to reconnect Google Drive');
