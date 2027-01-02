@@ -42,42 +42,51 @@ const paedsDropBad = r => { for (const k of PAEDS_BAD) if (Object.prototype.hasO
 const paedsNumOrNull = x => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const paedsFlags = x => { const o = {}; if (paedsPlain(x)) for (const k of Object.keys(x)) if (!PAEDS_BAD.includes(k) && x[k] === true) o[k] = true; return o; };
 const paedsNums = x => { const o = {}; if (paedsPlain(x)) for (const k of Object.keys(x)) if (!PAEDS_BAD.includes(k) && typeof x[k] === 'number' && Number.isFinite(x[k])) o[k] = x[k]; return o; };
-const paedsVals = x => { const o = {}; if (paedsPlain(x)) for (const k of Object.keys(x)) if (!PAEDS_BAD.includes(k) && ((typeof x[k] === 'number' && Number.isFinite(x[k])) || (typeof x[k] === 'string' && x[k].length <= 80))) o[k] = x[k]; return o; };
+const paedsVals = x => { const o = {}; if (paedsPlain(x)) for (const k of Object.keys(x)) if (!PAEDS_BAD.includes(k) && k.length <= 60 && ((typeof x[k] === 'number' && Number.isFinite(x[k])) || (typeof x[k] === 'string' && x[k].length <= 60))) o[k] = x[k]; return o; };
 const paedsTimes = x => { const o = {}; if (paedsPlain(x)) for (const k of Object.keys(x)) if (!PAEDS_BAD.includes(k) && medTimeOk(x[k])) o[k] = x[k]; return o; };
+/* Free text synced from another phone is capped at the lengths the forms allow. */
+const paedsCap = (x, n) => paedsStr(x).slice(0, n);
 const paedsRecOk = (r, k) => paedsPlain(r) && typeof r.id === 'string' && !!r.id && typeof r.pid === 'string' && (k === 'resus' || !!r.pid);
 
 /* ---------- Normaliser (records synced or restored from a backup may be partial or malformed) ---------- */
 const PAEDS_FIX = {
   kids(r) {
-    for (const k of ['notes', 'at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['at', 'updatedAt']) r[k] = paedsCap(r[k], 40);
+    r.notes = paedsCap(r.notes, 2000);
     if (!medDateOk(r.dob)) r.dob = '';
     r.sex = r.sex === 1 || r.sex === 2 ? r.sex : null;
     r.gaBirthWk = paedsNumOrNull(r.gaBirthWk); r.birthWtG = paedsNumOrNull(r.birthWtG);
     if (!PAEDS_SCHEMES.includes(r.scheme)) r.scheme = 'iap';
   },
   flows(r) {
-    for (const k of ['note', 'at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['at', 'updatedAt']) r[k] = paedsCap(r[k], 40);
+    r.note = paedsCap(r.note, 500);
     if (!medDateOk(r.date)) r.date = '';
     if (!medTimeOk(r.time)) r.time = '';
     r.vals = paedsVals(r.vals);
   },
   growth(r) {
-    for (const k of ['at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['at', 'updatedAt']) r[k] = paedsCap(r[k], 40);
     if (!medDateOk(r.date)) r.date = '';
     for (const k of ['weightKg', 'lengthCm', 'hcCm']) r[k] = paedsNumOrNull(r[k]);
     if (!PAEDS_METHODS.includes(r.method)) r.method = '';
   },
   imms(r) {
-    for (const k of ['doseId', 'note', 'at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['doseId', 'at', 'updatedAt']) r[k] = paedsCap(r[k], k === 'doseId' ? 60 : 40);
+    r.note = paedsCap(r.note, 300);
     if (!medDateOk(r.date)) r.date = '';
   },
   miles(r) {
-    for (const k of ['itemId', 'at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['itemId', 'at', 'updatedAt']) r[k] = paedsCap(r[k], k === 'itemId' ? 60 : 40);
+    r.note = paedsCap(r.note, 300); if (!r.note) delete r.note;
     if (!medDateOk(r.date)) r.date = '';
     r.lost = r.lost === true;
   },
   resus(r) {
-    for (const k of ['outcome', 'proc', 'role', 'supervisor', 'notes', 'logId', 'at', 'updatedAt']) r[k] = paedsStr(r[k]);
+    for (const k of ['outcome', 'role']) r[k] = paedsCap(r[k], 60);
+    for (const k of ['proc', 'logId']) r[k] = paedsCap(r[k], 200);
+    for (const k of ['at', 'updatedAt']) r[k] = paedsCap(r[k], 40);
+    r.supervisor = paedsCap(r.supervisor, 80); r.notes = paedsCap(r.notes, 2000);
     if (!medDateOk(r.date)) r.date = '';
     if (!medTimeOk(r.time)) r.time = '';
     if (!PAEDS_ROLES.includes(r.role)) r.role = '';
@@ -89,7 +98,8 @@ const PAEDS_FIX = {
 function paedsData(db, create) {
   let m = db && paedsPlain(db.paeds) ? db.paeds : null;
   if (!m) { const e = PAEDS_EMPTY(); if (!create || !db) return e; m = db.paeds = e; }
-  paedsDropBad(m); if (m.v === undefined) m.v = 1;
+  for (const k of Object.keys(m)) if (k !== 'v' && !PAEDS_LISTS.includes(k)) delete m[k];   /* only v and the six lists */
+  if (m.v === undefined) m.v = 1;
   for (const k of PAEDS_LISTS) {
     const seen = new Set();
     m[k] = Array.isArray(m[k]) ? m[k].filter(r => paedsRecOk(r, k) && !seen.has(r.id) && seen.add(r.id)) : [];
@@ -209,7 +219,7 @@ function paedsPick(flow, a, b, ageDays) { const A = paedsTable(flow, a); if (A &
 /* All indicators for one measurement. age = paedsAge(...) at the measurement date. Returns
    {ageDays, len, lenNote, bmi, ind:{wfa, lhfa, wflh, hcfa, bmi}} each {key, name, z, centile, x, y} or null. */
 function paedsGrowthRow(flow, kid, g, age) {
-  const out = { ageDays: null, len: null, lenNote: '', bmi: null, ind: { wfa: null, lhfa: null, wflh: null, hcfa: null, bmi: null } };
+  const out = { ageDays: null, len: null, lenNote: '', wflhNote: '', bmi: null, ind: { wfa: null, lhfa: null, wflh: null, hcfa: null, bmi: null } };
   if (!kid || !g || !age) return out;
   const d = age.corr; out.ageDays = d;
   if (d < 0) return out;
@@ -220,7 +230,12 @@ function paedsGrowthRow(flow, kid, g, age) {
   one('lhfa', paedsPick(flow, 'lhfa', 'hfa07', d), d, L.cm);
   one('hcfa', paedsPick(flow, 'hcfa', '', d), d, g.hcCm);
   one('bmi', paedsPick(flow, 'bfa', 'bfa07', d), d, out.bmi);
-  if (L.cm != null && g.weightKg != null) { const k = d < PAEDS_LEN_SWITCH_DAYS ? 'wfl' : 'wfh'; one('wflh', paedsTable(flow, k) ? k : '', L.cm, g.weightKg); }
+  if (L.cm != null && g.weightKg != null) {
+    const k = d < PAEDS_LEN_SWITCH_DAYS ? 'wfl' : 'wfh', wfa = paedsTable(flow, 'wfa'), end = wfa && wfa.max != null ? wfa.max : null;
+    /* WHO weight-for-length / height exists only in the 0–5 y standards (wfh: 731 days to the end of the 0–5 y tables); the 2007 reference has none */
+    if (end != null && d > end) out.wflhNote = 'Weight-for-height is not used after 5 years; use BMI-for-age';
+    else one('wflh', paedsTable(flow, k) ? k : '', L.cm, g.weightKg);
+  }
   return out;
 }
 /* Flag words: "below −2 SD", "below −3 SD", "above +2 SD", "above +3 SD". No diagnosis. */
@@ -254,7 +269,9 @@ function paedsLatestKg(m, pid, onISO, flow) {
   const fr = wf ? paedsOf(m, 'flows', pid).filter(r => typeof r.vals[wf.id] === 'number' && r.date && (!onISO || r.date <= onISO)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).pop() : null;
   if (fr && (!g || fr.date >= g.date)) return { kg: Math.round(fr.vals[wf.id] * toKg * 1000) / 1000, date: fr.date, from: 'flow' };
   if (g) return { kg: g.weightKg, date: g.date, from: 'growth' };
-  const k = paedsKid(m, pid); if (k && k.birthWtG != null && k.dob && (!onISO || k.dob <= onISO)) return { kg: k.birthWtG / 1000, date: k.dob, from: 'birth' };
+  /* birth weight only while the baby is in the newborn (first) vital-sign band; otherwise the screen asks for a weight */
+  const k = paedsKid(m, pid), B0 = flow ? (((flow.vitals || {}).bands || []).find(b => b && b.fromDays === 0)) : null;
+  if (k && k.birthWtG != null && k.dob && onISO && k.dob <= onISO && B0 && Number.isFinite(B0.toDays) && paedsDays(k.dob, onISO) < B0.toDays) return { kg: k.birthWtG / 1000, date: k.dob, from: 'birth' };
   return null;
 }
 /* SD curves for a chart: [{z, pts:[[x, y]]}] for z in zs, over the table range at `n` steps. */
@@ -424,11 +441,12 @@ function paedsSaveFlow(db, id, pid, data, ctx) {
 }
 const paedsFlowRows = (m, pid, date) => m.flows.filter(r => r.pid === pid && r.date === date).sort((a, b) => a.time.localeCompare(b.time) || a.at.localeCompare(b.at));
 /* Hours the urine output is spread over: 24 for a past day; for today, from 00:00 to the last charted hour (at least 1). */
+/* Hours the urine output is spread over: from the first charted row to one hour after the last row (hourly rows),
+   at least 1 and at most 24. No rows: 24. (date and todayISO kept for the callers.) */
 function paedsFlowHours(date, rows, todayISO) {
-  if (!todayISO || date < todayISO) return 24;
-  const last = (rows || []).map(r => r.time).filter(medTimeOk).sort().pop();
-  if (!last) return 24;
-  return Math.max(1, Math.min(24, +last.slice(0, 2) + (+last.slice(3, 5) > 0 ? 1 : 0)));
+  const T = (rows || []).map(r => r.time).filter(medTimeOk).sort(); if (!T.length) return 24;
+  const min = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), span = (min(T[T.length - 1]) - min(T[0])) / 60 + 1;
+  return Math.max(1, Math.min(24, Math.round(span * 100) / 100));
 }
 /* Totals over the day: intake, output (fields grouped intake / output in the pack), balance, urine, urine ml/kg/h. */
 function paedsFlowTotals(flow, rows, kg, hours) {
@@ -448,10 +466,10 @@ const paedsResusDefault = (procedures, groups) => { const L = paedsResusProcs(pr
 const paedsRoleFor = (proc, meta) => { const r = meta && paedsPlain(meta[proc]) ? meta[proc].role : ''; return PAEDS_ROLE_OF[r] || ''; };
 const paedsLogId = id => 'resus-' + id;
 const paedsLogOf = (db, id) => { const L = db && Array.isArray(db.logbook) ? db.logbook : []; return L.find(l => l && l.id === paedsLogId(id)) || L.find(l => l && l.resusId === id) || null; };
-const paedsResusOfLog = (db, e, m) => (e && typeof e.resusId === 'string' && db && paedsPlain(db.paeds) ? paedsFind(m || paedsData(db, false), 'resus', e.resusId) : null);
+const paedsResusOfLog = (db, e, m) => (e && typeof e.resusId === 'string' && e.id === paedsLogId(e.resusId) && db && paedsPlain(db.paeds) ? paedsFind(m || paedsData(db, false), 'resus', e.resusId) : null);
 const paedsLocked = (db, id) => isLocked(paedsLogOf(db, id));
-const PAEDS_LOG_TAG = /\s*\[NICU: [^\]]*\]/g;
-function paedsLogNotes(prev, summary) { const own = paedsStr(prev).replace(PAEDS_LOG_TAG, '').trim(); return [own, summary ? '[NICU: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
+const PAEDS_LOG_TAG = /\[NICU: [^\]]*\]/g;
+function paedsLogNotes(prev, summary) { const own = paedsStr(prev).replace(PAEDS_LOG_TAG, ' ').replace(/\s+/g, ' ').trim(); return [own, summary ? '[NICU: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
 const paedsOutcomeLabel = (flow, id) => ((((flow && flow.resus) || {}).outcomes || []).find(o => o.id === id) || {}).label || '';
 const paedsResusSummary = (r, flow) => [paedsOutcomeLabel(flow, r.outcome), ['apgar1', 'apgar5', 'apgar10'].some(k => r[k] != null) ? 'APGAR ' + ['apgar1', 'apgar5', 'apgar10'].map(k => r[k] == null ? '–' : r[k]).join('/') : ''].filter(Boolean).join(', ');
 /* Write the resuscitation's shared fields to its logbook entry. Signed: returned untouched. Missing: created only with ctx.create.
@@ -469,6 +487,7 @@ function paedsLinkLog(db, r, ctx) {
 /* Logbook → resuscitation (after an edit in the logbook, or a signed entry from sync). */
 function paedsPullLog(db, e, livePids, m0) {
   const m = m0 || paedsData(db, false), r = paedsResusOfLog(db, e, m); if (!r) return null;
+  const own = paedsLogOf(db, r.id); if (own && own !== e && isLocked(own)) return null;   /* a signed entry is the only one that may write back */
   if (paedsStr(e.proc).trim()) r.proc = e.proc;
   if (PAEDS_ROLES.includes(e.role)) r.role = e.role;
   if (medDateOk(e.date)) r.date = e.date;
@@ -537,11 +556,13 @@ function paedsDeleteResus(db, id) {
 }
 /* Deleting a patient (ACT.delpt): the child profile and its flowsheet, growth, vaccine and milestone records go;
    resuscitations stay as a training record, unlinked and without their free-text notes. Returns records removed. */
+/* Unlinked training record: no patient, notes, time of birth, step clock times or birth weight (date, procedure, role stay). */
+const paedsUnlink = r => { r.pid = ''; r.notes = ''; r.time = ''; r.stimes = {}; r.bwG = null; return r; };
 function paedsDropPatient(db, pid) {
   if (!db || !paedsPlain(db.paeds) || !pid) return 0;
   const m = paedsData(db, true); let n = 0;
   for (const k of ['kids', 'flows', 'growth', 'imms', 'miles']) { const was = m[k].length; m[k] = m[k].filter(r => r.pid !== pid); n += was - m[k].length; }
-  for (const r of m.resus) if (r.pid === pid) { r.pid = ''; r.notes = ''; }
+  for (const r of m.resus) if (r.pid === pid) paedsUnlink(r);
   return n;
 }
 
@@ -551,7 +572,7 @@ const paedsHeadPt = (p, ident, ref, ageText) => { const h = []; p = p || {}; if 
 /* Resuscitation summary. opts: {ident, flow}. Date only unless identifiable. Recorded values only. */
 function paedsResusDoc(r, p, opts) {
   const o = opts || {}, R = ((o.flow || {}).resus) || {}, nr = x => (x === null || x === undefined || x === '' ? 'not recorded' : String(x));
-  const head = paedsHeadPt(p, o.ident, paedsRef('NRS', r), 'newborn').concat([o.ident ? ['Date and time of birth', [r.date, r.time].filter(Boolean).join(' ') || 'not recorded'] : ['Date', r.date || 'not recorded'],
+  const head = paedsHeadPt(p, o.ident, paedsRef('NRS', r), 'newborn').concat([o.ident ? ['Date and time of birth', [r.date, r.time].filter(Boolean).join(' ') || 'not recorded'] : ['Month of birth', r.date ? r.date.slice(0, 7) : 'not recorded'],
     ['Gestation', r.gaWk == null ? 'not recorded' : r.gaWk + ' weeks'], ['Birth weight', r.bwG == null ? 'not recorded' : r.bwG + ' g']]);
   const steps = (R.steps || []).filter(s => r.steps[s.id]).map(s => s.label + (r.stimes[s.id] && o.ident ? ' — ' + r.stimes[s.id] : r.stimes[s.id] && r.time ? ' — ' + paedsMinAfter(r.time, r.stimes[s.id]) : ''));
   const secs = [['Steps done', steps.length ? steps : 'none recorded'], ['APGAR', 'at 1 min: ' + nr(r.apgar1) + ', at 5 min: ' + nr(r.apgar5) + ', at 10 min: ' + nr(r.apgar10)],
@@ -605,7 +626,7 @@ function paedsAfterMerge(out, sides, livePids, ctx) {
   out.logbook = out.logbook.filter(e => !(e && typeof e.resusId === 'string' && was.has(e.resusId) && !alive.has(e.resusId) && !isLocked(e))).map(e => (e && typeof e.resusId === 'string' ? Object.assign({}, e) : e));
   if (livePids) {
     for (const k of ['kids', 'flows', 'growth', 'imms', 'miles']) m[k] = m[k].filter(r => livePids.has(r.pid));
-    for (const r of m.resus) if (r.pid && !livePids.has(r.pid)) { r.pid = ''; r.notes = ''; }
+    for (const r of m.resus) if (r.pid && !livePids.has(r.pid)) paedsUnlink(r);
   }
   const first = (a, b) => (a.at || '') < (b.at || '') || ((a.at || '') === (b.at || '') && a.id < b.id);
   const uniq = (list, key) => { const best = new Map(); for (const r of list) { const k = key(r), b = best.get(k); if (!b || first(r, b)) best.set(k, r); } return list.filter(r => best.get(key(r)) === r); };
@@ -622,4 +643,4 @@ function paedsAfterMerge(out, sides, livePids, ctx) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { PAEDS_LISTS, PAEDS_EMPTY, PAEDS_ROLES, PAEDS_FROZEN, PAEDS_RESTRICTED, PAEDS_LEN_SWITCH_DAYS, PAEDS_LEN_HT_CM, PAEDS_APGAR_MAX, paedsData, paedsFind, paedsKid, paedsOf, paedsDays, paedsAddDays, paedsAgeText, paedsAge, paedsKidClean, paedsKidErr, paedsSaveKid, paedsSexOf, paedsTable, paedsLms, paedsAtZ, paedsZ, paedsCdf, paedsCentile, paedsCentileText, paedsZText, paedsZOf, paedsLenAdj, paedsBmi, paedsPick, paedsGrowthRow, paedsZFlag, paedsGrowthClean, paedsGrowthErr, paedsSaveGrowth, paedsLatestKg, paedsCurves, paedsScheme, paedsImmStatus, paedsNextVisit, paedsImmCounts, paedsSaveImm, paedsImmGroups, paedsMiles, paedsRedFlags, paedsLost, paedsSaveMile, paedsFields, paedsInputs, paedsOptVals, paedsFieldId, paedsUrineId, paedsBand, paedsRowFlags, paedsMap, paedsFlowClean, paedsSaveFlow, paedsFlowRows, paedsFlowHours, paedsFlowTotals, paedsResusProcs, paedsResusDefault, paedsRoleFor, paedsLogId, paedsLogOf, paedsResusOfLog, paedsLocked, paedsLogNotes, paedsLinkLog, paedsPullLog, paedsLogEditErr, paedsResusClean, paedsResusErr, paedsSaveResus, paedsDeleteResus, paedsDropPatient, paedsRef, paedsResusDoc, paedsMinAfter, paedsKidDoc, paedsCalcRun, paedsAfterMerge, paedsRecOk };
+if (typeof module !== 'undefined') module.exports = { PAEDS_LISTS, PAEDS_EMPTY, PAEDS_ROLES, PAEDS_FROZEN, PAEDS_RESTRICTED, PAEDS_LEN_SWITCH_DAYS, PAEDS_LEN_HT_CM, PAEDS_APGAR_MAX, paedsData, paedsFind, paedsKid, paedsOf, paedsDays, paedsAddDays, paedsAgeText, paedsAge, paedsKidClean, paedsKidErr, paedsSaveKid, paedsSexOf, paedsTable, paedsLms, paedsAtZ, paedsZ, paedsCdf, paedsCentile, paedsCentileText, paedsZText, paedsZOf, paedsLenAdj, paedsBmi, paedsPick, paedsGrowthRow, paedsZFlag, paedsGrowthClean, paedsGrowthErr, paedsSaveGrowth, paedsLatestKg, paedsCurves, paedsScheme, paedsImmStatus, paedsNextVisit, paedsImmCounts, paedsSaveImm, paedsImmGroups, paedsMiles, paedsRedFlags, paedsLost, paedsSaveMile, paedsFields, paedsInputs, paedsOptVals, paedsFieldId, paedsUrineId, paedsBand, paedsRowFlags, paedsMap, paedsFlowClean, paedsSaveFlow, paedsFlowRows, paedsFlowHours, paedsFlowTotals, paedsResusProcs, paedsResusDefault, paedsRoleFor, paedsLogId, paedsLogOf, paedsResusOfLog, paedsLocked, paedsLogNotes, paedsLinkLog, paedsPullLog, paedsLogEditErr, paedsResusClean, paedsResusErr, paedsSaveResus, paedsDeleteResus, paedsDropPatient, paedsRef, paedsResusDoc, paedsMinAfter, paedsUnlink, paedsKidDoc, paedsCalcRun, paedsAfterMerge, paedsRecOk };

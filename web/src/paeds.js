@@ -153,6 +153,7 @@ PAEDSV.flow = () => {
   <div class="card" id="pf_tot"><h3>Totals for the day</h3><div class="stats"><div class="stat"><b id="pf_in">${esc(tot.intake)}</b><small>intake mL</small></div><div class="stat"><b id="pf_out">${esc(tot.output)}</b><small>output mL</small></div><div class="stat"><b id="pf_bal">${tot.balance > 0 ? '+' : ''}${esc(tot.balance)}</b><small>balance mL</small></div></div>
     <p class="tiny muted" id="pf_sum">Intake = ${esc(tot.inIds.map(id => (fields.find(f => f.id === id) || {}).label || id).join(' + ') || 'none')}; output = ${esc(tot.outIds.map(id => (fields.find(f => f.id === id) || {}).label || id).join(' + ') || 'none')}.${tot.feeds ? ' Feeds charted separately: ' + esc(tot.feeds) + ' mL (not added to intake).' : ''}</p>
     <p class="small" id="pf_uo">${paedsUrineId(F) ? (wt ? 'Urine ' + esc(tot.urine) + ' mL over ' + esc(tot.hours) + ' h at ' + esc(wt.kg) + ' kg (' + (wt.from === 'birth' ? 'birth weight' : (wt.from === 'flow' ? 'flowsheet weight of ' : 'weight of ') + esc(fmt(wt.date))) + '): <b>' + esc(tot.uoKgH ?? 0) + ' mL/kg/h</b>' : 'Enter a weight to get urine output in mL/kg/h.') : ''}</p>
+    ${paedsUrineId(F) && rows.length ? '<p class="tiny muted" id="pf_hours">Hours counted from the first charted row to one hour after the last row.</p>' : ''}
     ${FS.urineOutputNote ? `<p class="tiny muted">${esc(FS.urineOutputNote)}</p>` : ''}
     <div class="grid2" id="pf_wtw"><label>${wt ? 'New weight' : 'Weight'} (kg)<input id="pf_wt" type="number" inputmode="decimal" step="any" min="0"></label><div><button class="btn sm ghost" style="margin-top:22px" data-act="paedsfwt" data-id="${esc(uid())}">Save weight</button></div></div></div>
   <div class="card form" id="pf_form" data-draft><h3>Add an hourly row</h3>
@@ -190,6 +191,7 @@ PAEDSV.growth = () => {
     ${rows.map(({ g, r }) => `<tr><td>${esc(fmt(g.date))}<br><small>${esc(r.ageDays != null ? paedsAgeText(r.ageDays) : '')}</small></td><td style="white-space:normal">${[g.weightKg != null ? esc(g.weightKg) + ' kg' : '', g.lengthCm != null ? esc(g.lengthCm) + ' cm ' + (g.method === 'height' ? 'standing' : 'lying') : '', g.hcCm != null ? 'HC ' + esc(g.hcCm) + ' cm' : '', r.bmi != null ? 'BMI ' + esc(r.bmi.toFixed(1)) : ''].filter(Boolean).join('<br>')}${r.lenNote ? `<br><small class="muted">${esc(r.lenNote)}</small>` : ''}</td>
       ${PAEDS_IND.map(([key]) => { const v = r.ind[key], fl = v && paedsZFlag(v.z); return `<td data-ind="${key}"${fl ? ' class="obgal"' : ''}>${zc(v)}</td>`; }).join('')}
       <td><button class="btn sm ghost danger" data-act="paedsgdel" data-id="${esc(g.id)}" aria-label="Delete the ${esc(fmt(g.date))} measurement">Delete</button></td></tr>`).join('')}</tbody></table></div>
+      ${rows.some(x => x.r.wflhNote) ? `<p class="small muted" id="pg_wflhnote">${esc(rows.find(x => x.r.wflhNote).r.wflhNote)}.</p>` : ''}
       ${rows.some(x => x.r.ageDays != null && x.r.ageDays < 0) ? '<p class="small warn">Measurements before term-corrected age have no WHO z-score (the standards start at term): use a preterm growth chart.</p>' : ''}` : '<p class="small muted">No measurements yet.</p>';
   $('#pdbody').innerHTML = `${paedsHead(k)}
   <div class="card form" id="pg_form" data-draft><h3>Add a measurement</h3>
@@ -210,6 +212,7 @@ PAEDSV.growth = () => {
 /* Plain SVG chart: −3, −2, 0, +2, +3 SD curves from the LMS table and the child's points. No chart library. */
 function paedsChart(F, k, ind, label, rows, a) {
   const age = a ? Math.max(0, a.corr) : 0, key = ind === 'wflh' ? (age < PAEDS_LEN_SWITCH_DAYS ? 'wfl' : 'wfh') : ind === 'bmi' ? paedsPick2(F, 'bfa', 'bfa07', age) : ind === 'wfa' ? paedsPick2(F, 'wfa', 'wfa07', age) : ind === 'lhfa' ? paedsPick2(F, 'lhfa', 'hfa07', age) : paedsPick2(F, 'hcfa', '', age);
+  const W0 = paedsTable(F, 'wfa'); if (ind === 'wflh' && W0 && W0.max != null && age > W0.max) return `<div class="card" data-chart="wflh"><h3>${esc(label)}</h3><p class="small muted">Weight-for-height is not used after 5 years; use BMI-for-age.</p>${paedsSrc((F.growth || {}).src)}</div>`;
   const T = key && paedsTable(F, key); if (!T) return '';
   const pts = rows.map(x => x.r.ind[ind]).filter(v => v && v.key === key).map(v => [v.x, v.y, v.z]);
   const byAge = T.x === 'ageDays', rowsS = (T.rows || {})[k.sex] || []; if (!rowsS.length) return '';

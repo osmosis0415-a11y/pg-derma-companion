@@ -67,7 +67,7 @@ chk('360px: profile form', await noHScroll());
 await ev(`C('[data-act=paedsksave]')`); await sleep(400);
 chk('profile saved', await ev(`D.paeds.kids.length===1 && D.paeds.kids[0].sex===1 && D.paeds.kids[0].gaBirthWk===32 && D.paeds.kids[0].scheme==='iap'`));
 chk('profile view: corrected age said on screen, name escaped, counts', await ev(`/corrected age/.test(T('#pk_head')) && !!$('#pk_corr') && !$('#pk_head img') && !window.__xss && /due|overdue/.test(T('#pk_head'))`));
-chk('child print preview de-identified (age, not name or DOB)', await ev(`/Child summary/.test(T('#pd_prev')) && !/UH-77123|Testname/.test(T('#pd_prev')) && /CH-/.test(T('#pd_prev')) && !$('#pd_prev img')`));
+chk('child print preview de-identified (age, not name or DOB)', await ev(`/Child summary/.test(T('#pd_prev')) && !new RegExp(D.paeds.kids[0].dob).test(T('#pd_prev')) && !/UH-77123|Testname/.test(T('#pd_prev')) && /CH-/.test(T('#pd_prev')) && !$('#pd_prev img')`));
 
 // ---- Growth ----
 await nav('#/paeds?s=growth&p=' + await ev('PID'));
@@ -99,7 +99,7 @@ await ev(`C('[data-act=paedsfsave]')`); await sleep(500);
 chk('row saved as its own record', await ev(`D.paeds.flows.length===1 && D.paeds.flows[0].vals.hr===210 && D.paeds.flows[0].vals.mode==='CPAP' && !('map' in D.paeds.flows[0].vals)`));
 chk('HR cell highlighted with text, not colour only', await ev(`(c=>!!c && /outside range/.test(c.textContent))($('#pf_tbl td.obgal[data-f=hr]')) && /Outside range: 08:00 HR 210/.test(T('#pf_alerts'))`));
 chk('MAP computed in the table; note escaped', await ev(`(c=>!!c && c.textContent==='70')($('#pf_tbl td[data-map]')) && /<b>recheck<\\/b>/.test(T('#pf_tbl')) && !$('#pf_tbl b')`));
-chk('totals and urine mL/kg/h with the latest weight', await ev(`T('#pf_in')==='30' && T('#pf_out')==='12' && T('#pf_bal')==='+18' && /mL\\/kg\\/h/.test(T('#pf_uo')) && /3\\.9 kg/.test(T('#pf_uo'))`));
+chk('totals and urine mL/kg/h with the latest weight', await ev(`T('#pf_in')==='30' && T('#pf_out')==='12' && T('#pf_bal')==='+18' && /mL\\/kg\\/h/.test(T('#pf_uo')) && /3\\.9 kg/.test(T('#pf_uo')) && /over 1 h/.test(T('#pf_uo')) && /first charted row/.test(T('#pf_hours'))`));
 chk('360px: flowsheet (table scrolls inside its card)', await noHScroll());
 
 // ---- Milestones ----
@@ -114,7 +114,7 @@ await nav('#/paeds?s=resus&e=new&p=' + await ev('PID'));
 chk('resus form: NRP procedure and expected role prefilled', await ev(`/resuscitation at birth/i.test(val('pr_proc')) && getChips('pr_role')==='Performed' && /Expected role/.test(T('#pr_hint')) && val('pr_pid')===PID`));
 chk('procedure list limited to the neonatal resuscitation group', await ev(`[...$('#pr_proc').options].filter(o=>o.value).every(o=>paedsResusProcs(paedsPack().procedures, paedsGroups()).some(p=>p[0]===o.value))`));
 await ev(`F('.prnum[data-k=apgar5]','11'); C('[data-act=paedsrsave]')`); await sleep(150); chk('APGAR 11 refused', await ev(`/APGAR/.test(T('#toast')) && !D.paeds.resus.length`));
-await ev(`F('#pr_time','09:00'); F('.prnum[data-k=apgar1]','4'); F('.prnum[data-k=apgar5]','7'); F('.prnum[data-k=apgar10]','9'); C('.prst[data-k=dry]'); F('.prtm[data-k=ppv]','09:01'); F('#pr_out','nicu'); F('#pr_sup','Dr Rao'); F('#pr_notes','Baby Testname cried late')`);
+await ev(`F('#pr_time','09:00'); F('#pr_bw','2900'); F('.prnum[data-k=apgar1]','4'); F('.prnum[data-k=apgar5]','7'); F('.prnum[data-k=apgar10]','9'); C('.prst[data-k=dry]'); F('.prtm[data-k=ppv]','09:01'); F('#pr_out','nicu'); F('#pr_sup','Dr Rao'); F('#pr_notes','Baby Testname cried late')`);
 chk('360px: resus form', await noHScroll());
 await ev(`C('[data-act=paedsrsave]')`); await sleep(500);
 await ev(`window.RS=D.paeds.resus[0] && D.paeds.resus[0].id; window.LG=()=>D.logbook.find(l=>l.resusId===RS)`);
@@ -133,9 +133,9 @@ chk('signed: other fields still save, entry untouched', await ev(`D.paeds.resus[
 await ev(`location.hash='#/paeds?s=resus&o='+RS`); await sleep(400);
 chk('resus summary preview de-identified, free-text leak warned', await ev(`/Neonatal resuscitation record/.test(T('#pd_prev')) && !/UH-77123/.test(T('#pd_prev')) && /NRS-/.test(T('#pd_prev')) && !/09:01/.test(T('#pd_prev')) && /at 1 min/.test(T('#pd_prev'))`));
 await ev(`C('[data-act=paedsprint]')`); await sleep(300);
-chk('resus print de-identified', await ev(`window.__printed===1 && !/UH-77123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint)`));
+chk('resus print de-identified: month of birth only, no full date of birth', await ev(`window.__printed===1 && !/UH-77123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint) && /Month of birth/.test(__lastPrint) && !new RegExp(D.paeds.resus[0].date).test(__lastPrint) && new RegExp(D.paeds.resus[0].date.slice(0,7)).test(__lastPrint)`));
 await ev(`C('#pd_ident')`); await sleep(300); await ev(`C('[data-act=paedsprint]')`); await sleep(300);
-chk('identifiers for one print only (name escaped)', await ev(`window.__printed===2 && /UH-77123/.test(__lastPrint) && /&lt;img/.test(__lastPrint) && !$('#pd_ident').checked && paedsIdent===false && !window.__xss`));
+chk('identifiers for one print only (name escaped, full date)', await ev(`window.__printed===2 && /UH-77123/.test(__lastPrint) && new RegExp(D.paeds.resus[0].date).test(__lastPrint) && /&lt;img/.test(__lastPrint) && !$('#pd_ident').checked && paedsIdent===false && !window.__xss`));
 await nav('#/paeds?s=home'); chk('leaving clears the print area', await ev(`$('#print').innerHTML===''`));
 chk('home counts for the child', await ev(`$$('#ph_kids .obgli').length===1`));
 
@@ -154,7 +154,7 @@ chk('reload keeps everything', await ev(`D.paeds.kids.length===1 && D.paeds.grow
 await ev(`location.hash='#/paeds?s=kid&p='+D.patients[0].id`); await sleep(400); await ev(`C('#pd_ident')`); await sleep(250); await ev(`C('[data-act=paedsprint]')`); await sleep(200);
 await ev(`ACT.lock()`); await sleep(500); chk('lock clears the print area and the choice', await ev(`D===null && $('#print').innerHTML==='' && paedsIdent===false`));
 await unlock(); await ev(helpers); await ev(`location.hash='#/patient/'+D.patients[0].id`); await sleep(400); await ev(`C('[data-act=delpt]')`); await sleep(600);
-chk('patient delete: Paeds records go, resuscitation and logbook stay unlinked', await ev(`!D.patients.length && !D.paeds.kids.length && !D.paeds.growth.length && !D.paeds.imms.length && !D.paeds.flows.length && !D.paeds.miles.length && D.paeds.resus.length===1 && D.paeds.resus[0].pid==='' && D.logbook.length===1 && D.logbook[0].pid===null`));
+chk('patient delete: Paeds records go, resuscitation and logbook stay unlinked', await ev(`!D.patients.length && !D.paeds.kids.length && !D.paeds.growth.length && !D.paeds.imms.length && !D.paeds.flows.length && !D.paeds.miles.length && D.paeds.resus.length===1 && D.paeds.resus[0].pid==='' && D.paeds.resus[0].time==='' && !Object.keys(D.paeds.resus[0].stimes).length && D.paeds.resus[0].bwG===null && D.logbook.length===1 && D.logbook[0].pid===null`));
 await nav('#/paeds?s=resus'); chk('resuscitations still open', await ev(`$$('#pr_list .obgli').length===1`));
 await nav('#/paeds?s=resus&o=gone'); chk('missing record handled', await ev(`/no longer in the app/.test(T('#pdbody'))`));
 await nav('#/paeds?s=growth&p=gone'); chk('missing child handled (picker)', await ev(`!!$('#pp_list')`));

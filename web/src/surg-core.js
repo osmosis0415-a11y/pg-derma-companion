@@ -134,9 +134,9 @@ function surgSideOf(site) {
   const s = surgStr(site).toLowerCase(), hit = ['Right', 'Left', 'Bilateral', 'Midline'].filter(x => new RegExp('\\b' + x.toLowerCase() + '\\b').test(s));
   return hit.length === 1 ? hit[0] : '';
 }
-const SURG_LOG_TAG = /\s*\[OT log: [^\]]*\]/g;
+const SURG_LOG_TAG = /\[OT log: [^\]]*\]/g;
 /* Notes rule: the app owns the "[OT log: …]" block, the user owns everything else. */
-function surgLogNotes(prev, summary) { const own = surgStr(prev).replace(SURG_LOG_TAG, '').trim(); return [own, summary ? '[OT log: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
+function surgLogNotes(prev, summary) { const own = surgStr(prev).replace(SURG_LOG_TAG, ' ').replace(/\s+/g, ' ').trim(); return [own, summary ? '[OT log: ' + summary.replace(/[[\]]/g, '') + ']' : ''].filter(Boolean).join(' '); }
 /* Write the operation's shared fields to its logbook entry. A signed entry is returned untouched; a missing one is
    created only with ctx.create. ctx: {cls, cat(proc), year(date), create, m (already normalised D.surg)}. */
 function surgLinkLog(db, o, ctx) {

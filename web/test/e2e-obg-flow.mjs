@@ -155,7 +155,7 @@ chk('PPH print de-identified', await ev(`window.__printed===1 && /PPH summary/.t
 await ev(`location.hash='#/obg?s=del&o='+DL`); await sleep(400);
 chk('summary preview de-identified, escaped', await ev(`/Delivery summary/.test(T('#ob_prev')) && !/UH-55123|Testname/.test(T('#ob_prev')) && /DEL-/.test(T('#ob_prev')) && !$('#ob_prev img')`));
 await ev(`C('[data-act=obgprint]')`); await sleep(300);
-chk('delivery print de-identified, date only (no time)', await ev(`window.__printed===2 && !/UH-55123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint) && /Robson group/.test(__lastPrint) && !/03:10/.test(__lastPrint) && /Date of birth/.test(__lastPrint)`));
+chk('delivery print de-identified, month only (no date of birth, no time)', await ev(`window.__printed===2 && !/UH-55123|Testname/.test(__lastPrint) && /De-identified/.test(__lastPrint) && /Robson group/.test(__lastPrint) && !/03:10/.test(__lastPrint) && /Month of birth/.test(__lastPrint) && !new RegExp(D.obg.dels[0].date).test(__lastPrint)`));
 await ev(`C('#ob_ident')`); await sleep(300); await ev(`C('[data-act=obgprint]')`); await sleep(300);
 chk('identifiers for one print only (name escaped, time shown)', await ev(`window.__printed===3 && /UH-55123/.test(__lastPrint) && /03:10/.test(__lastPrint) && /&lt;img/.test(__lastPrint) && !$('#ob_ident').checked && obgIdent===false && !window.__xss`));
 await nav('#/obg?s=home'); chk('leaving clears the print area', await ev(`$('#print').innerHTML===''`));
@@ -182,7 +182,7 @@ chk('reload keeps everything', await ev(`D.obg.pregs.length===1 && D.obg.ancs.le
 await ev(`location.hash='#/obg?s=del&o='+D.obg.dels[0].id`); await sleep(400); await ev(`C('#ob_ident')`); await sleep(250); await ev(`C('[data-act=obgprint]')`); await sleep(200);
 await ev(`ACT.lock()`); await sleep(500); chk('lock clears the print area and the choice', await ev(`D===null && $('#print').innerHTML==='' && obgIdent===false`));
 await unlock(); await ev(helpers); await nav('#/patient/p1'); await ev(`C('[data-act=delpt]')`); await sleep(600);
-chk('patient delete: OBG records go, delivery and logbook stay unlinked', await ev(`!D.patients.some(p=>p.id==='p1') && !D.obg.pregs.length && !D.obg.ancs.length && !D.obg.lcg.length && !D.obg.pphs.length && D.obg.dels.length===1 && D.obg.dels[0].pid==='' && D.logbook.length===1 && D.logbook[0].pid===null`));
+chk('patient delete: OBG records go, delivery and logbook stay unlinked', await ev(`!D.patients.some(p=>p.id==='p1') && !D.obg.pregs.length && !D.obg.ancs.length && !D.obg.lcg.length && !D.obg.pphs.length && D.obg.dels.length===1 && D.obg.dels[0].pid==='' && D.obg.dels[0].time==='' && D.obg.dels[0].bw===null && D.logbook.length===1 && D.logbook[0].pid===null`));
 await nav('#/obg?s=del'); chk('deliveries still open', await ev(`$$('#od_list .obgli').length===1`));
 await nav('#/obg?s=del&o=gone'); chk('missing delivery handled', await ev(`/no longer in the app/.test(T('#obgbody'))`));
 await ev(`D.settings.betaDepts=false; Store.save()`); await nav('#/more'); chk('beta off again: tile gone, Derma active', !/#\/obg/.test(await tiles()) && await ev(`activeDept()==='derma'`));

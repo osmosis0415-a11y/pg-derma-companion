@@ -134,14 +134,14 @@ ok('flowsheet totals: intake, output (urine + other), balance, urine mL/kg/h', (
   const rows = [row('a', '08:00', { intake: 20, urine: 10, otherOut: 2 }), row('b', '09:00', { intake: 20, urine: 14 })], t = C.paedsFlowTotals(FLOW, rows, 3, 24);
   return t.intake === 40 && t.output === 26 && t.balance === 14 && t.urine === 24 && t.uoKgH === 0.33 && C.paedsFlowTotals(FLOW, rows, null, 24).uoKgH === null;
 })());
-ok('flowsheet hours: 24 for a past day, up to the last charted hour today', C.paedsFlowHours('2027-01-01', [row('a', '08:00', {})], T) === 24 && C.paedsFlowHours(T, [{ time: '05:00' }, { time: '07:30' }], T) === 8);
-ok('latest weight: flowsheet weight (g) or growth, else birth weight', (() => { const db = kidDb(), m = db.paeds; const a = C.paedsLatestKg(m, 'p1', T, FLOW);
+ok('flowsheet hours: from the first charted row to one hour after the last; 24 with no rows', C.paedsFlowHours('2027-01-01', [row('a', '08:00', {})], T) === 1 && C.paedsFlowHours(T, [{ time: '05:00' }, { time: '07:30' }], T) === 3.5 && C.paedsFlowHours(T, [{ time: '00:00' }, { time: '23:00' }], T) === 24 && C.paedsFlowHours(T, [], T) === 24 && C.paedsFlowTotals(FLOW, [row('a', '08:00', { urine: 6 }), row('b', '09:00', { urine: 6 })], 3, C.paedsFlowHours(T, [{ time: '08:00' }, { time: '09:00' }], T)).uoKgH === 2);
+ok('latest weight: flowsheet weight (g) or growth; birth weight only in the newborn band', (() => { const db = kidDb(), m = db.paeds; const a = C.paedsLatestKg(m, 'p1', T, FLOW), nb = C.paedsLatestKg(m, 'p1', '2026-10-20', FLOW), late = C.paedsLatestKg(m, 'p1', '2026-10-30', FLOW);
   C.paedsSaveGrowth(db, 'g1', 'p1', { date: '2026-12-01', weightKg: '4.2' }, ctx); const b = C.paedsLatestKg(db.paeds, 'p1', T, FLOW);
   db.paeds.flows.push(row('w', '06:00', { weight: 4350 })); const c = C.paedsLatestKg(db.paeds, 'p1', T, FLOW);
-  return a.kg === 3.2 && a.from === 'birth' && b.kg === 4.2 && c.kg === 4.35 && c.from === 'flow'; })());
+  return a === null && nb.kg === 3.2 && nb.from === 'birth' && late === null && b.kg === 4.2 && c.kg === 4.35 && c.from === 'flow'; })());
 
 /* ---------- resuscitation + linked logbook ---------- */
-const rs = o => Object.assign({ pid: 'p1', date: '2027-01-01', time: '09:00', proc: NRP, role: 'Performed', supervisor: 'Dr Rao', outcome: 'nicu', apgar1: '4', apgar5: '7', steps: { dry: true, bogus: true }, stimes: { ppv: '09:01' }, nums: { temp_adm: '36.4', apgar1: '4' }, notes: 'private' }, o || {});
+const rs = o => Object.assign({ bwG: '2900', gaWk: '38', pid: 'p1', date: '2027-01-01', time: '09:00', proc: NRP, role: 'Performed', supervisor: 'Dr Rao', outcome: 'nicu', apgar1: '4', apgar5: '7', steps: { dry: true, bogus: true }, stimes: { ppv: '09:01' }, nums: { temp_adm: '36.4', apgar1: '4' }, notes: 'private' }, o || {});
 const mkR = o => { const db = db0(); const r = C.paedsSaveResus(db, 'r1', rs(o), ctx); if (r.err) throw new Error(r.err); return db; };
 ok('the NRP group entry is the default logbook procedure', /resuscitation at birth/i.test(NRP) && C.paedsResusProcs(PAEDS_NMC.procedures, PAEDS_NMC.groups).every(p => p[1] === PAEDS_NMC.groups[0]));
 ok('resuscitation saved: exactly one linked logbook entry with role and summary; private notes stay out', (() => { const db = mkR(), e = C.paedsLogOf(db, 'r1'), r = db.paeds.resus[0];
@@ -156,13 +156,34 @@ ok('signed entry: shared fields locked, other fields still save, delete refused'
 ok('logbook edit pulls back into the resuscitation', (() => { const db = mkR(), e = C.paedsLogOf(db, 'r1'); Object.assign(e, { role: 'Assisted', supervisor: 'Dr New', date: '2026-12-31' }); C.paedsPullLog(db, e); const r = db.paeds.resus[0]; return r.role === 'Assisted' && r.supervisor === 'Dr New' && r.date === '2026-12-31' && C.paedsLogEditErr(db, e, { role: 'X', date: T }, T) === 'Choose your role'; })());
 ok('delete resuscitation takes its unsigned entry', (() => { const db = mkR(); C.paedsDeleteResus(db, 'r1'); return !db.paeds.resus.length && db.logbook.map(l => l.id).join() === 'direct'; })());
 ok('de-identified resuscitation print: date only, steps as minutes after birth; identified shows clock times', (() => { const db = mkR(), r = db.paeds.resus[0], a = JSON.stringify(C.paedsResusDoc(r, db.patients[0], { flow: FLOW })), b = JSON.stringify(C.paedsResusDoc(r, db.patients[0], { ident: true, flow: FLOW }));
-  return !/Testname|U1|09:0/.test(a) && /NRS-R1/.test(a) && /at 1 min/.test(a) && /Testname/.test(b) && /09:01/.test(b); })());
+  return !/Testname|U1|09:0|2027-01-01/.test(a) && /Month of birth","2027-01/.test(a) && /NRS-R1/.test(a) && /2027-01-01 09:00/.test(b) && /at 1 min/.test(a) && /Testname/.test(b) && /09:01/.test(b); })());
 ok('child summary print: age, not date of birth, unless identifiable', (() => { const db = kidDb(), k = db.paeds.kids[0], a = JSON.stringify(C.paedsKidDoc(k, db.patients[0], { flow: FLOW, today: T, m: db.paeds })), b = JSON.stringify(C.paedsKidDoc(k, db.patients[0], { ident: true, flow: FLOW, today: T, m: db.paeds }));
   return !/2026-10-01|Testname|U1/.test(a) && /3 mo/.test(a) && /2026-10-01/.test(b) && /Testname/.test(b); })());
 
+ok('weight-for-length / height: wfh from 731 days, none after 1826 days (BMI-for-age instead)', (() => {
+  const F2 = J(FLOW); F2.growth.tables.wfh = { name: 'Weight-for-height', x: 'heightCm', unit: 'kg', xUnit: 'cm', min: 65, max: 120, rows: { 1: [[65, -0.3521, 7.4327, 0.08217], [120, -0.3521, 22.353, 0.09424]], 2: [[65, -0.3521, 7.4, 0.08], [120, -0.3521, 22.3, 0.09]] } };
+  const kid = { pid: 'p1', dob: '2020-01-01', sex: 1 }, at = d => C.paedsGrowthRow(F2, kid, { date: d, weightKg: 18, lengthCm: 108, method: 'height' }, C.paedsAge(kid, d));
+  const a = at('2023-01-01'), b = at('2026-01-01');
+  return a.ind.wflh && a.ind.wflh.key === 'wfh' && b.ind.wflh === null && /not used after 5 years; use BMI-for-age/.test(b.wflhNote) && a.wflhNote === '';
+})());
+ok('log link: only the entry with id resus-<id> links; a signed entry is the only one that writes back', (() => {
+  const db = mkR(), fake = { id: 'other', resusId: 'r1', role: 'Observed', date: '2026-12-01', proc: NRP, supervisor: 'X', pid: '' };
+  db.logbook.push(fake); const a = C.paedsResusOfLog(db, fake) === null && C.paedsPullLog(db, fake) === null && db.paeds.resus[0].role === 'Performed';
+  const e = C.paedsLogOf(db, 'r1'); sign(e); const copy = Object.assign({}, e, { role: 'Observed', signedBy: '', signedAt: '' });
+  return a && C.paedsPullLog(db, copy) === null && db.paeds.resus[0].role === 'Performed' && !!C.paedsPullLog(db, e);
+})());
+ok('synced free text capped; unknown keys in D.paeds dropped', (() => {
+  const L = 'x'.repeat(5000), db = { paeds: { v: 1, junk: { a: 1 }, kids: [{ id: 'k', pid: 'p1', notes: L }], flows: [{ id: 'f', pid: 'p1', note: L, vals: { mode: L, hr: 1 } }], imms: [{ id: 'i', pid: 'p1', note: L, doseId: L }], miles: [{ id: 'm', pid: 'p1', note: L, itemId: 'a' }],
+    resus: [{ id: 'r', pid: '', notes: L, supervisor: L, outcome: L }] } };
+  const m = C.paedsData(db, false);
+  return !('junk' in m) && m.kids[0].notes.length === 2000 && m.flows[0].note.length === 500 && !('mode' in m.flows[0].vals) && m.flows[0].vals.hr === 1 && m.imms[0].note.length === 300 && m.imms[0].doseId.length === 60 && m.miles[0].note.length === 300
+    && m.resus[0].notes.length === 2000 && m.resus[0].supervisor.length === 80 && m.resus[0].outcome.length === 60;
+})());
+ok('log tag removal is linear on long whitespace and keeps own words', (() => { const t0 = Date.now(), s = C.paedsLogNotes('a' + ' '.repeat(100000) + 'b [NICU: old] c', 'new'); return Date.now() - t0 < 200 && s === 'a b c [NICU: new]'; })());
+
 /* ---------- drop patient ---------- */
 ok('patient delete: profile and child records go; resuscitation stays unlinked without notes', (() => { const db = mkR(); C.paedsSaveKid(db, 'k1', { pid: 'p1', dob: '2026-10-01', sex: '1' }, ctx); C.paedsSaveGrowth(db, 'g1', 'p1', { date: '2026-12-01', weightKg: '4' }, ctx); C.paedsSaveImm(db, 'p1', 'bcg', { date: '2026-10-01' }, ctx); C.paedsSaveMile(db, 'p1', 'head', { date: T }, ctx); C.paedsSaveFlow(db, 'f1', 'p1', { date: T, time: '08:00', vals: { hr: '140' } }, ctx);
-  const n = C.paedsDropPatient(db, 'p1'), m = db.paeds; return n === 5 && !m.kids.length && !m.flows.length && !m.growth.length && !m.imms.length && !m.miles.length && m.resus[0].pid === '' && m.resus[0].notes === ''; })());
+  const n = C.paedsDropPatient(db, 'p1'), m = db.paeds; return n === 5 && !m.kids.length && !m.flows.length && !m.growth.length && !m.imms.length && !m.miles.length && m.resus[0].pid === '' && m.resus[0].notes === '' && m.resus[0].time === '' && !Object.keys(m.resus[0].stimes).length && m.resus[0].bwG === null && m.resus[0].date === '2027-01-01' && m.resus[0].steps.ppv === true && C.paedsLogOf(db, 'r1').role === 'Performed'; })());
 ok('patient delete with no D.paeds adds none', (() => { const db = db0(); return C.paedsDropPatient(db, 'p1') === 0 && !('paeds' in db); })());
 
 /* ---------- calculators ---------- */
@@ -196,7 +217,7 @@ ok('sync: signed entry wins over the record edited on the other phone', both(bas
 ok('sync: patient deleted on one phone: profile and child records dropped, resuscitation unlinked', (() => {
   const a = J(base), b = J(base); a.patients = a.patients.filter(p => p.id !== 'p1'); C.paedsDropPatient(a, 'p1'); a.logbook.forEach(l => { if (l.pid === 'p1') l.pid = null; });
   C.paedsSaveGrowth(b, 'g9', 'p1', { date: '2026-12-01', weightKg: '4' }, ctx);
-  return both(base, a, b, m => !m.paeds.kids.length && !m.paeds.growth.length && m.paeds.resus[0].pid === '' && !m.logbook.find(l => l.resusId).pid);
+  return both(base, a, b, m => !m.paeds.kids.length && !m.paeds.growth.length && m.paeds.resus[0].pid === '' && m.paeds.resus[0].time === '' && m.paeds.resus[0].bwG === null && !m.logbook.find(l => l.resusId).pid);
 })());
 ok('sync: malformed remote paeds keeps the local side', (() => { const a = J(base), b = J(base); b.paeds = 'junk'; const m = merge(base, a, b); return m.paeds.resus.length === 1 && m.paeds.kids.length === 1; })());
 ok('sync: no D.paeds on either side adds none', (() => { const x = full(db0()); return !('paeds' in merge(x, x, x)); })());
