@@ -27,7 +27,16 @@ registerDept({
   competencies: PAEDS_NMC.competencies,
   thesisScales: PAEDS_DATA.thesisScales,
   templates: PAEDS_DATA.templates,
-  workflows: []
+  workflows: [
+    { id: 'kid', name: 'Child profile', route: '#/paeds?s=kid' },
+    { id: 'flow', name: 'NICU / PICU flowsheet', route: '#/paeds?s=flow' },
+    { id: 'growth', name: 'Growth charts (WHO)', route: '#/paeds?s=growth' },
+    { id: 'imm', name: 'Immunisation schedule', route: '#/paeds?s=imm' },
+    { id: 'mile', name: 'Developmental milestones', route: '#/paeds?s=mile' },
+    { id: 'resus', name: 'Neonatal resuscitation record', route: '#/paeds?s=resus' },
+    { id: 'calc', name: 'Calculators', route: '#/paeds?s=calc' },
+    { id: 'form', name: 'Formulary', route: '#/paeds?s=form' }
+  ]
 });
 
 if (typeof module !== 'undefined') module.exports = { PAEDS: getDept('paeds') };

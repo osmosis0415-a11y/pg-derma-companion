@@ -33,7 +33,7 @@ ok('weight-based drugs give a dose via drugDose()', o.formulary.filter(d => d.kg
 ok('drug caps hold at 70 kg', o.formulary.filter(d => d.kg && d.max).every(d => g('drugDose')(d, 70).hi <= d.max));
 ok('classifications present', ['pneumonia', 'sam', 'sarnat', 'bellNEC', 'dehydration'].every(k => o.classifications[k] && o.classifications[k].items.length));
 ok('DRP posting present', o.postings.some(p => /district/i.test(JSON.stringify(p))));
-ok('no screens yet (Session A)', Array.isArray(o.workflows) && o.workflows.length === 0);
+ok('workflow routes are descriptors only (Session B)', Array.isArray(o.workflows) && o.workflows.length === 8 && o.workflows.every(w => typeof w.name === 'string' && /^#\/paeds\?s=\w+$/.test(w.route) && Object.keys(w).every(k => ['id', 'name', 'route'].includes(k))));
 ok('pack is frozen', Object.isFrozen(o));
 ok('obg pack untouched', g('getDept("obg").degree') === 'MS' && g('getDept("obg").workflows.length') === 6);
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
