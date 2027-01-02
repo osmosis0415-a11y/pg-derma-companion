@@ -2,6 +2,22 @@
 
 Updates install automatically: when a new version is deployed, the app shows **"✨ New version available — tap to update"**.
 
+## 2027-01-02 — Paediatrics (Beta) and safer birth details in prints
+- **Paediatrics, behind More → Settings → Beta departments** (pick **Paediatrics**, then open the new **Paeds** tile in More):
+  - **Paeds pack:** 99 diagnoses, 54 investigations, 55 drugs, 11 calculators, 7 pick-lists and 17 thesis scales. For the MD Paediatrics logbook: 39 NMC competencies, 56 procedures with the expected role (Performed / Assisted / Observed) and 9 postings including DRP. Sriram has not checked the clinical content yet.
+  - **Child profile:** date of birth, sex, weeks of gestation at birth and birth weight. For a baby born before 37 weeks, the app uses the corrected age until 24 months.
+  - **NICU/PICU flowsheet:** hourly vitals with MAP worked out for you. Values outside the usual range for the child's age are marked, and clear typos are refused. Intake, output and fluid balance add up as you go, and urine output shows in ml/kg/h from the first charted row.
+  - **WHO growth charts:** weight, length/height, BMI and head size (head size up to 5 years) as z-scores and centiles, worked out from the child's date of birth and sex. WHO 2006 standards are used up to 5 years and the WHO 2007 reference from 5 to 19 years. Weight-for-height is not shown after 5 years. The charts show the −3 to +3 SD lines.
+  - **Immunisation:** choose the IAP 2023 schedule (42 doses) or the government UIP (29 doses). Each dose shows as given, due, overdue or upcoming, with the next visit date.
+  - **Milestones:** 45 milestones in 4 areas (gross motor, fine motor, language, social). Red flags and loss of skills already gained are highlighted.
+  - **Neonatal resuscitation record:** NRP 8th edition / IAP-NNF steps, APGAR scores and outcome. Each record writes one logbook entry with your role; once your supervisor signs it, those fields are locked.
+  - **Calculators and formulary:** children's doses by weight. Newborn doses are shown as text only and never calculated. Check every dose with your unit.
+  - Paeds records are encrypted on your phone, sync between your own phones, and are deleted when you delete the patient. Prints leave out name, UHID and full date of birth unless you ask for identifiers for that one print.
+- **Obstetrics & Gynaecology:** the de-identified delivery print now shows the month of birth only, not the full date.
+- **Fixed:** when you delete a patient, the time of birth and birth weight are now cleared from the delivery and resuscitation records that stay in your logbook.
+- **Faster:** in Paediatrics, OBG and Surgery, the app tidies the tag it adds to logbook notes more quickly, so a very long note no longer slows the phone.
+- **Still to decide:** IAP published a 2025 schedule. The app uses the 2023 schedule until Sriram decides. IAP 2015 growth charts for 5–18 years are not included yet.
+
 ## 2026-12-27 — Study: real micro-learning
 - **The daily goal and streak now count only what you answer:** MCQs, flashcards and spot diagnoses. One-liners are still in the feed, but scrolling past them no longer earns the goal, streak or XP. Streaks you already have are kept.
 - **MCQs and spot diagnoses now come back for review** on the same schedule as flashcards (about 1, 3, 8, 20 and 50 days when right, tomorrow when wrong). **Study → Review due today** shows everything waiting. Questions you answered earlier get review dates spread over two weeks.

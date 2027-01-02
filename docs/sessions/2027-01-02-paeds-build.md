@@ -14,3 +14,10 @@ Agents: clinical-content (workflow data `depts/paeds-flow.js`: WHO growth LMS ta
 
 ## Done when
 Unit + all e2e green, QA PASS, security PASS, PR checks green, merged and deployed.
+
+## Result
+- Built by clinical-content (workflow data `paeds-flow.js`: WHO 2006/2007 LMS tables, IAP 2023 and UIP schedules, 45 milestones, vital-sign bands, flowsheet limits, resuscitation steps; 13 questions F1–F13 in `docs/review/W5-paeds-flow.md`) and frontend-builder (`paeds-core.js` + `paeds.js`: child profile, flowsheet, growth, immunisation, milestones, resuscitation log, calculators, formulary) in parallel (ff64258).
+- QA: FAIL on ff64258 (de-identified resuscitation print showed the date of birth; weight-for-height computed after 5 y) → PASS on 7fba8e7 (38 unit files, all e2e; the 3 WebRTC call tests fail identically on main).
+- Security: PASS with 2 medium, 4 low on ff64258 → all fixed in 7fba8e7 (month-only birth date in de-identified prints for Paeds and OBG, unlink clears time of birth and birth weight, strict logbook link, synced text caps, faster tag regex) → PASS on 7fba8e7 with 1 medium pre-existing (OBG PPH de-identified print still shows the full time of birth) and 5 low, moved to issue #48.
+- Copilot review: not available on this repo. Sriram has not commented on PR #47, so pack content is unchanged; his 52 + 13 open questions stay open. F2: IAP ACVIP 2025 schedule exists (Indian Pediatr 2026;63:311-324, PMID 41954836); the app stays on 2023 until he decides. F1: IAP 2015 charts for 5–18 y not included (WHO 2007 used).
+- Next: W6 Orthopaedics review, Wed 6 Jan.
